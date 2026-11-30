@@ -26,6 +26,14 @@
   },
   "sliver_overlap": {"max_km2": 0.05, "max_share_of_zcta": 0.01},
   "station_layer_reach_m": 10000,
+  "road_access": {
+    "_comment": "Road-network access variant (src/site_selection_road_access.py). OSM drive network inside the county buffered by buffer_m; the committed screening rank is not modified.",
+    "network_type": "drive",
+    "buffer_m": 15000,
+    "max_snap_m": 1000,
+    "fallback_speed_kph": 40,
+    "top_n_municipalities": 100
+  },
   "screening": {
     "label": "Preliminary H3 Screening Rank",
     "weights": {"demand": 0.40, "access": 0.35, "equity": 0.25},

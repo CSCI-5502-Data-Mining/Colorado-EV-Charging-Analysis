@@ -12,3 +12,5 @@ shapely>=2.0,<2.1
 pyproj>=3.6,<3.7
 pyogrio>=0.10,<0.12
 h3>=4.1,<5  # H3 v4 API (h3shape_to_cells); v3 function names are not supported
+# Road-network access variant (src/site_selection_road_access.py); downloads OpenStreetMap via Overpass
+osmnx>=2.0,<3
