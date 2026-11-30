@@ -35,6 +35,7 @@
 <a href="#ss-explorer">Map Explorer</a>
 <a href="#ss-method">Methodology</a>
 <a href="#ss-m3">Link to Milestone 3</a>
+<a href="#ss-road">Road Access Check</a>
 <a href="#ss-limits">Limitations</a>
 </div>
 </nav>
@@ -51,7 +52,7 @@ public charging-access gap (35%), and equity context (25%). The map shows five b
 within-county rank); each hexagon's exact rank is in its details.</p>
 <div class="ss-callout" role="note">
 <strong>Preliminary screening, not a siting decision.</strong> No ranked hexagon is a confirmed or buildable site.
-The rank does not yet include road-network accessibility, traffic or utilization evidence, or site feasibility
+Access is measured in a straight line; a road-network check (below) shows the priority groups largely hold. The rank does not include traffic or utilization evidence, or site feasibility
 (land, parking, permitting, grid capacity). The 40/35/25 weights are initial proposed weights, not validated;
 see the weight sensitivity below.
 </div>
@@ -212,16 +213,38 @@ direction, but within a high-need ZCTA the hexagon rank separates well-served bl
 <li><strong>Concentration in Longmont:</strong> 98 of Boulder County's top 100 hexagons are in Longmont (ZCTAs 80501 and
 80503). This comes from demand and access, not equity: with equity weighted at zero, Longmont still holds 98 of the top
 100. Longmont combines dense housing with top hexagons about 2 km from the nearest public station. Neighbouring hexagons
-share catchments, so the cluster is a few candidate areas, not 98 separate ones.</li>
+share catchments, so the cluster is a few candidate areas, not 98 separate ones. Measured along roads the concentration
+weakens: Longmont holds 88 of the top 100 by road distance and 79 by drive time, with the City of Boulder gaining 17.</li>
 </ul>
+</section>
+
+<section class="container ss-text" id="ss-road">
+<h2>Road-network accessibility check</h2>
+<p>The access component above uses straight-line distance. To test whether that matters, the access component was
+recomputed from OpenStreetMap drivable roads (county plus a 15 km buffer, so stations across the county line count, with
+one-way streets respected) as road distance and as free-flow drive time to the nearest public station. Demand, equity,
+eligibility, and weights were left unchanged.</p>
+<ul>
+<li><strong>Road distance is longer:</strong> median 1.50 km by road against 0.83 km straight-line in Boulder County,
+and 1.17 against 0.71 km in Denver County. For 40% (Boulder) and 37% (Denver) of eligible hexagons, the nearest station by road is a
+different station.</li>
+<li><strong>The priority groups largely hold:</strong> the Spearman correlation with the straight-line rank is 0.93 (Boulder)
+and 0.95 (Denver), and 80% and 82% of the top-10% hexagons stay in the top 10%. Drive time gives similar results
+(0.90 and 0.95).</li>
+<li><strong>The exact top of the list does not hold as well:</strong> 21 (Boulder) and 12 (Denver) of the top 25 stay in the top 25.
+This is why the map shows priority groups rather than exact ranks.</li>
+<li><strong>Limits:</strong> drive times are free-flow (no traffic), OSM is volunteer-mapped, and each hexagon centre is
+snapped to its nearest road (median 99 m in Boulder County, 63 m in Denver County).</li>
+</ul>
+<p class="ss-muted">Code: <code>src/site_selection_road_access.py</code>. Results:
+<code>data/processed/site_selection/{boulder_county,denver_county}/road_access_report_r9.md</code>.</p>
 </section>
 
 <section class="container ss-text" id="ss-limits">
 <h2>Limitations</h2>
 <ul>
-<li><strong>Road-network accessibility is not yet included.</strong> It was planned as part of site-level access, but
-every distance here is straight-line. A drive-time or network-distance measure needs OpenStreetMap road data, which the
-pipeline does not yet fetch.</li>
+<li><strong>Access on the map is straight-line.</strong> A separate road-network check replaces it with OpenStreetMap
+drivable road distance and free-flow drive time (see above). Drive times have no traffic, and OSM is volunteer-mapped.</li>
 <li>Hexagons are analysis units. A high rank marks an area worth studying further, not a confirmed or buildable site.</li>
 <li>No traffic counts, charger utilization, or reliability data are included yet.</li>
 <li>No grid-capacity, transformer, or electrical-feasibility information is used.</li>
