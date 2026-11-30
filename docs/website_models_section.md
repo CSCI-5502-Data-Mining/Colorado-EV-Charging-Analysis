@@ -357,5 +357,6 @@ and methods - comparisons are descriptive. Figures: `14_urban_rural_ports.png`,
   analysis was future work. Milestone 4 adds a Preliminary H3 Screening Rank
   (`site-selection.html`) for Boulder County and Denver County. It uses H3
   resolution-9 hexagons and measures proximity to existing public chargers as
-  straight-line distance. Road-network accessibility, substation proximity, and
+  straight-line distance; a road-network check (OpenStreetMap road distance and
+  drive time) shows its priority groups largely hold. Substation proximity and
   land-use suitability are still not included.
