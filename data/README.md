@@ -28,6 +28,15 @@ Raw files go in `data/raw/` (gitignored). Place them with these names (the pipel
 | `acs_zcta_2024.csv` | U.S. Census Bureau | Copy `.env.example` to `.env` and set `CENSUS_API_KEY=your_key`, then run `python src/fetch_acs.py` (python-dotenv auto-loads the key from `.env`; an exported `CENSUS_API_KEY` env var still works and takes precedence). Pulls **national** ZCTAs (not Colorado-only) so the ZIP/ZCTA code match can be audited. Free key: https://api.census.gov/data/key_signup.html |
 | `dhc_p2_zcta_2020.csv` and `acs_b25070_zcta_2024.csv` | U.S. Census Bureau | **Milestone 3 supporting analysis.** With `CENSUS_API_KEY` set in `.env`, run `python src/fetch_urban_affordability.py`. It fetches both tables — 2020 DHC P2 (urban/rural population) from `https://api.census.gov/data/2020/dec/dhc` and ACS 2024 5-year B25070 (renter cost burden) from `https://api.census.gov/data/2024/acs/acs5` — at national ZCTA geography, and writes a provenance record to `data/raw/urban_affordability_provenance.json`. The key is never printed or committed; if a fetch fails the script raises rather than writing placeholder data. |
 
+## Acquisition for H3 site selection Phase 1
+Run `python src/fetch_site_selection_sources.py` from the repository root. It writes to `data/raw/geo/` (gitignored, about 750 MB) and records URLs, byte sizes, SHA-256, server Last-Modified dates, and retrieval times in `data/raw/geo/site_selection_sources.json`. Existing files are verified by size and not re-downloaded unless you pass `--force`. Use `--skip-api` to fetch only the TIGER/Line files, which need no key.
+| File | Source | Notes |
+| --- | --- | --- |
+| `tl_2020_us_zcta520.zip` | [TIGER/Line 2020 ZCTA5](https://www2.census.gov/geo/tiger/TIGER2020/ZCTA520/) | National ZCTA polygons, EPSG:4269, ~528 MB. Read within the Colorado bounding box. |
+| `tl_2020_08_tabblock20.zip` | [TIGER/Line 2020 TABBLOCK20](https://www2.census.gov/geo/tiger/TIGER2020/TABBLOCK20/) | Colorado 2020 blocks with `POP20` / `HOUSING20`, ~219 MB. |
+| `pl_2020_block_co.csv` | [2020 PL 94-171 API](https://api.census.gov/data/2020/dec/pl) | Block-level `P1_001N`, `H1_001N`, `H1_002N` (occupied), `H1_003N` for all 64 counties. Needs `CENSUS_API_KEY` in `.env`; the key is never printed or written. |
+| `dhc_2020_zcta_housing.csv` | [2020 DHC API](https://api.census.gov/data/2020/dec/dhc) | ZCTA-level `P1_001N`, `H1_001N`, `H3_001N`-`H3_003N`, used to cross-check block sums. In DHC, occupancy is table H3. |
+The pilot pipeline (`python src/site_selection_pilot.py`) reads these files, the frozen AFDC snapshot `data/raw/alt_fuel_stations*.csv` (read-only, never replaced), and the frozen `data/processed/need_ranking.csv`. Its outputs go to `data/processed/site_selection/`. Large derived layers go to `data/interim/` (gitignored).
 ### Acquisition checklist (Milestone 2)
 
 - [x] Record the exact snapshot date for Atlas Colorado EV registrations — **latest DMV snapshot 2026-07-07** (file stacks monthly snapshots back to 2010; only the latest flag is kept).

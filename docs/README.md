@@ -13,3 +13,8 @@ Place milestone notes, meeting logs, and longer write-ups here.
 - [`website_section_template.md`](website_section_template.md) — ready-to-publish Data / Data Exploration section with the before/after cleaning audit table and the five chart findings, for the project website.
 
 The reproducible pipeline that generates the processed dataset and the five figures lives in `src/` (`fetch_acs.py`, `prepare_and_eda.py`); the narrative walkthrough is in `notebooks/cleaning_and_preprocessing.ipynb`. See the repository root `README.md` for how to reproduce.
+## H3 site selection Phase 1 (pilot foundation)
+- [`site_selection_data_dictionary.csv`](site_selection_data_dictionary.csv): fields in every `data/processed/site_selection/` output.
+- `provenance.csv` now also lists the four Phase 1 Census sources: TIGER/Line 2020 ZCTA5 and Colorado blocks, 2020 PL 94-171 block occupancy, and 2020 DHC ZCTA housing.
+- `limitations.md` items 11-17 cover Phase 1 limits: hexagons are not sites, no H3 household estimates, centre-containment edge effects, straight-line access, mailing ZIP vs polygon, 2020 disclosure-avoidance noise, the 80840 special-use case, and no utility data.
+- The data-quality and coverage report is generated at `data/processed/site_selection/pilot_qa_report_r9.md`.

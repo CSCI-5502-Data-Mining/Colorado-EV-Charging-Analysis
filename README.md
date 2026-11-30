@@ -36,6 +36,13 @@ The four sources above are the **original Milestone 2 source list**. The Milesto
 
 **Join limitation:** both match on the 5-digit ZCTA code (ZIP↔ZCTA proxy), and the vintages differ (2020 Census vs 2020–2024 ACS vs 2026 EV/station snapshots), so comparisons are descriptive. Full provenance in [`docs/provenance.csv`](docs/provenance.csv); raw-fetch record in `data/raw/urban_affordability_provenance.json`.
 
+H3 site selection Phase 1 adds four official Census sources, retrieved **2026-11-29** (all public domain; SHA-256 and byte sizes in `docs/provenance.csv` and the QA report):
+
+- **TIGER/Line 2020 ZCTA5 polygons**: `tl_2020_us_zcta520.zip` (national, 33,791 polygons)
+- **TIGER/Line 2020 tabulation blocks, Colorado**: `tl_2020_08_tabblock20.zip` (140,345 blocks)
+- **2020 PL 94-171 Redistricting Data, block level**: `P1_001N`, `H1_001N`, `H1_002N` (occupied housing units), `H1_003N`; endpoint `https://api.census.gov/data/2020/dec/pl`
+- **2020 DHC, ZCTA level**: `P1_001N`, `H1_001N`, `H3_001N`-`H3_003N`, used to cross-check block sums; endpoint `https://api.census.gov/data/2020/dec/dhc`
+
 Acquisition instructions: [`data/README.md`](data/README.md). Do not commit secrets, credentials, or restricted raw extracts.
 
 ## Reproduce the Milestone 2 analysis
@@ -171,6 +178,40 @@ The modeling scripts share `src/modeling_common.py` (repo-root paths, the Colora
 
 **Scope:** the analysis counts all vehicle classes (215,105 EVs in the 2026-07-07 snapshot), summing `Vehicle Count`. The light-duty subtotal (202,639) is reported as a diagnostic only.
 
+## H3 site selection: Phase 1 pilot foundation
+
+Phase 1 builds a reproducible geospatial base for later site-level work. It does **not** rank, score, or recommend sites, and it leaves every frozen Milestone 3 metric, ranking, tier, and weight unchanged (the pipeline checks the SHA-256 of `need_ranking.csv`, `need_ranking_report.json`, and the AFDC snapshot before and after each run).
+
+- **Pilot ZCTAs:** `80521` (Fort Collins), `80236` (southwest Denver), `80835` (Simla). `80840` (U.S. Air Force Academy) is processed only as a special-use QA case and is not treated as a suitable public charging location. Configured in [`config/site_selection_pilot.json`](config/site_selection_pilot.json).
+- **H3:** h3-py 4.x (v4 API), resolution 9 by default (`--resolution 10` for detailed runs). Containment is **cell centre inside the ZCTA polygon** (`h3.h3shape_to_cells`), so each cell has exactly one source ZCTA. A many-to-many lookup records equal-area overlap with every ZCTA a cell touches.
+- **CRS:** Census TIGER/Line polygons are EPSG:4269 (NAD83). They are converted to EPSG:4326 for H3 and GeoJSON; PROJ applies this as a no-op ballpark transform, and the true ~1-2 m datum offset is negligible at H3 res 9. Areas use EPSG:5070 (Conus Albers). Buffers and nearest-station search use EPSG:26913 (UTM 13N), and reported distances are WGS84 geodesic.
+- **Stations:** the frozen AFDC 2026-10-15 snapshot (read-only), filtered with the Milestone 2 rules (CO / ELEC / PUBLIC / status E, deduplicated on `ID`). Coordinates, IDs, and port counts are validated, and co-located listings are flagged rather than dropped. Stations in neighbouring ZCTAs count toward access.
+- **Census context:** 2020 blocks with PL 94-171 `P1_001N`, `H1_001N`, `H1_002N` (occupied housing units), `H1_003N`, kept at block resolution. Blocks are assigned to ZCTAs by internal point, and block sums are cross-checked against the 2020 DHC ZCTA counts (`H3_002N` is the DHC occupied-units variable). **No counts are allocated to H3 cells.**
+
+```bash
+pip install -r requirements.txt               # adds geopandas, shapely, pyproj, pyogrio, h3
+# 1. Download official Census sources into data/raw/geo/ (gitignored, ~750 MB).
+#    TIGER/Line files need no key; the PL/DHC tables use CENSUS_API_KEY from .env.
+python src/fetch_site_selection_sources.py
+# 2. Build the pilot layers, map, and QA report (deterministic; ~15 s).
+python src/site_selection_pilot.py            # H3 res 9
+python src/site_selection_pilot.py --resolution 10   # optional; outputs gitignored
+# 3. Tests (synthetic geometry tests + checks on the generated outputs)
+python -m pytest tests/test_site_selection.py
+```
+
+Outputs in `data/processed/site_selection/` (field definitions in [`docs/site_selection_data_dictionary.csv`](docs/site_selection_data_dictionary.csv)):
+- `pilot_h3_cells_r9.geojson`: H3 cell IDs and boundaries with source ZCTA, boundary-crossing shares, and straight-line distance to the nearest public / DC fast / Level 2 station
+- `pilot_h3_zcta_lookup_r9.csv`: cell-to-ZCTA spatial lookup with equal-area overlap shares and frozen tiers of each overlapping ZCTA
+- `co_public_stations_afdc.geojson`: clean statewide public station points with charger type, port counts, duplicate flags, mailing ZIP vs polygon ZCTA
+- `pilot_census_blocks_2020.gpkg`: 2020 blocks within 2 km of the pilots, with PL 94-171 counts at block resolution
+- `pilot_zctas_2020.gpkg`: pilot/QA ZCTA polygons and their neighbours, with the frozen ranking fields
+- `pilot_zcta_summary_r9.csv`, `pilot_qa_report_r9.md` / `.json`: data-quality and coverage report (versions, CRS, containment sensitivity, join audit, station validation, block/DHC reconciliation)
+- `zcta_need_ranking_join_audit.csv`: 418 of 418 ranked ZCTAs matched to 2020 polygons. The 19 Milestone 3 codes with no 2020 ZCTA (PO-box/unique ZIPs) are all unranked.
+- `figures/16_site_selection_pilot_map.png`: frozen tiers, H3 cells, block context, and public stations for each pilot
+
+The full 418-ZCTA polygon join (`data/interim/site_selection/zcta_need_ranking_2020.gpkg`, ~15 MB) and resolution-10 outputs are regenerated locally and not committed. Phase 1 limitations are items 11-17 in [`docs/limitations.md`](docs/limitations.md). In short, hexagons are not buildable sites, distances are straight-line, 2020 block counts carry disclosure-avoidance noise, EV registrations are not utilization, and no grid-capacity data are used.
+
 ## Repository structure
 
 ```text
@@ -179,9 +220,11 @@ The modeling scripts share `src/modeling_common.py` (repo-root paths, the Colora
 ├── styles.css
 ├── script.js
 ├── requirements.txt    # Python dependencies
+├── config/             # site_selection_pilot.json (H3 Phase 1 pilot ZCTAs, resolution, CRS)
 ├── data/               # acquisition instructions + processed outputs (raw gitignored)
+│   └── processed/site_selection/  # H3 Phase 1 pilot layers + QA report
 ├── notebooks/          # cleaning_and_preprocessing.ipynb (narrative)
-├── src/                # fetch_acs.py, prepare_and_eda.py (reproducible pipeline)
+├── src/                # pipelines; site_selection_*.py + fetch_site_selection_sources.py for H3 Phase 1
 ├── tests/              # offline cleaning-rule checks
 ├── figures/            # five EDA charts
 ├── docs/               # provenance, data dictionary, limitations, website section

@@ -1,0 +1,19 @@
+{
+  "_comment": "H3 site-selection Phase 1 pilot configuration. Read by src/site_selection_pilot.py. Phase 1 builds a geospatial foundation only; it does not rank or score sites.",
+  "pilot_zctas": ["80521", "80236", "80835"],
+  "special_use_qa_zctas": ["80840"],
+  "special_use_qa_note": "80840 (U.S. Air Force Academy) is flagged special-use in the frozen Milestone 3 ranking (100% renter, ~9.5 persons/household). It is processed for QA only and is NOT treated as a suitable public charging site.",
+  "h3_resolution": 9,
+  "allowed_h3_resolutions": [9, 10],
+  "h3_containment": "center",
+  "crs": {
+    "source_tiger": "EPSG:4269",
+    "h3_input": "EPSG:4326",
+    "area": "EPSG:5070",
+    "distance": "EPSG:26913"
+  },
+  "station_buffers_m": [1000, 2000, 5000, 10000],
+  "block_context_buffer_m": 2000,
+  "colorado_bbox_lonlat": [-109.07, 36.98, -102.03, 41.01],
+  "zcta_read_bbox_lonlat": [-109.2, 36.8, -101.9, 41.2]
+}
