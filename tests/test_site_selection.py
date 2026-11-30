@@ -985,6 +985,61 @@ class WebPageTests(unittest.TestCase):
         self.assertIn('Catchments overlap', js)
         self.assertIn('same geographic opportunity', js)
 
+    def test_shared_global_navigation(self):
+        import re
+        index = (ROOT / 'index.html').read_text()
+        site = (ROOT / 'site-selection.html').read_text()
+
+        def primary_nav(html):
+            m = re.search(r'<nav class="nav-links" id="primary-nav"[^>]*>(.*?)</nav>', html, re.S)
+            self.assertIsNotNone(m, 'primary nav not found')
+            return re.findall(r'<a href="([^"]+)"[^>]*>(.*?)</a>', m.group(1), re.S)
+
+        GLOBAL = [('index.html#top', 'Overview'), ('index.html#questions', 'Research'),
+                  ('index.html#data', 'Data'), ('index.html#models', 'Models &amp; Results'),
+                  ('site-selection.html', 'Site Selection'), ('index.html#about', 'About')]
+        # Both pages carry the identical global nav, in the same order.
+        self.assertEqual(primary_nav(index), GLOBAL)
+        self.assertEqual(primary_nav(site), GLOBAL)
+
+        # Every cross-page anchor target actually exists on index.html.
+        ids = set(re.findall(r'id="([^"]+)"', index))
+        for href, _ in GLOBAL:
+            if '#' in href:
+                self.assertIn(href.split('#', 1)[1], ids, href)
+
+        # Brand links to the homepage on both pages.
+        for html in (index, site):
+            self.assertRegex(html, r'<a class="brand" href="index\.html">')
+
+        # Exactly one active global link per page, matching the page.
+        self.assertEqual(index.count('aria-current="page"'), 1)
+        self.assertEqual(site.count('aria-current="page"'), 1)
+        self.assertRegex(index, r'<a href="index\.html#top" aria-current="page">Overview</a>')
+        self.assertRegex(site, r'<a href="site-selection\.html" aria-current="page">Site Selection</a>')
+
+        # The four prior sections stay reachable under an About secondary nav on index.html.
+        about = re.search(r'<nav class="subnav" aria-label="About this project">(.*?)</nav>', index, re.S).group(1)
+        for frag in ('#background', '#proposal', '#team', '#repo'):
+            self.assertIn(f'href="{frag}"', about)
+        self.assertIn('id="about"', index)
+
+        # Site-selection keeps its page-specific links in a secondary nav, not the global header.
+        sub = re.search(r'<nav class="subnav" aria-label="On this page">(.*?)</nav>', site, re.S).group(1)
+        for href in ('#ss-explorer', '#ss-method', '#ss-limits'):
+            self.assertIn(f'href="{href}"', sub)
+        for sid in ('ss-explorer', 'ss-method', 'ss-limits'):
+            self.assertIn(f'id="{sid}"', site)
+        self.assertNotIn('Methodology', primary_nav(site)[0][1])   # page links are not in the global nav
+
+        # Accessible collapsible menu wiring on both pages.
+        for html in (index, site):
+            self.assertIn('aria-controls="primary-nav"', html)
+            self.assertIn('class="menu-toggle"', html)
+        shared_js = (ROOT / 'script.js').read_text()
+        self.assertIn('aria-expanded', shared_js)
+        self.assertIn('Escape', shared_js)
+
     def test_scroll_targets_clear_the_sticky_header(self):
         import re
         css = (ROOT / 'site-selection' / 'site-selection.css').read_text()

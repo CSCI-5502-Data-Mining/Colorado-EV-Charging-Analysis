@@ -9,15 +9,15 @@ Markdown source of the website `#models` section. All numbers are produced by
 Two complementary data-mining tasks on the Milestone 2 analysis table, scoped to
 Colorado ZCTA codes:
 
-- **Regression (primary)** — how far do community socioeconomics explain EV
+- **Regression (primary)** - how far do community socioeconomics explain EV
   adoption? *(RQ1)*
-- **K-Means clustering (supporting)** — group communities into profiles and
+- **K-Means clustering (supporting)** - group communities into profiles and
   screen for demonstrated demand with thin public supply. *(RQ4)*
 
 Target: **EV adoption rate** = registered EVs per 1,000 households
 (`ev_per_1000_households`). Predictors: median household income, renter share,
 population, household count. `ev_count` / `bev_count` / `phev_count` are
-**excluded** — the target is derived from them, so using any as a feature is
+**excluded** - the target is derived from them, so using any as a feature is
 target leakage.
 
 Regression fits a continuous per-household rate with a few plausible
@@ -29,7 +29,7 @@ which benefits from grouping similar communities rather than predicting a label.
 | Step | Count | Note |
 |---|---:|---|
 | Union codes (Milestone 2) | 1,161 | starting table |
-| Colorado codes kept | 500 | 80/81 prefix — working definition (ZIP ≠ ZCTA) |
+| Colorado codes kept | 500 | 80/81 prefix - working definition (ZIP ≠ ZCTA) |
 | Out-of-state codes dropped | 661 | registration-ZIP artifacts (mostly ev_count = 1) |
 | CO codes with a matched AFDC station | 293 | supply observed |
 | CO codes recoded to **verified zero** supply | 207 | no AFDC match → station_count = 0, ports = 0 |
@@ -74,22 +74,22 @@ Metrics: **MAE** (primary), with **RMSE**, **R²**, **fold-to-fold variability**
 
 The mean predictor confirms an honest baseline (R² ≈ 0). **Income alone already
 explains most of what the models capture** (R² ≈ 0.48). Ridge adds little;
-Random Forest is best (R² ≈ 0.55) — some nonlinearity, but a modest gain over a
+Random Forest is best (R² ≈ 0.55) - some nonlinearity, but a modest gain over a
 one-feature linear model, with overlapping fold error bars. Following "prefer
 the simpler model when performance is similar," income-only is a strong
 interpretable reference and the forest is the best performer.
 
-**Honesty check (nested vs. single-level).** Single-level grouped CV — which
-reuses the tuning folds for reporting — put the Random Forest at MAE 25.8 /
+**Honesty check (nested vs. single-level).** Single-level grouped CV - which
+reuses the tuning folds for reporting - put the Random Forest at MAE 25.8 /
 R² 0.64. Nested CV puts it at MAE 26.7 / R² 0.55. The single-level number was
 optimistic for the tuned model; the nested number is what we report.
 
 ## Automated experiment search and model selection
 
 A bounded, seeded harness (`src/experiment_harness.py`) scores a predeclared set
-of candidates — feature subsets, preprocessing strategies (log-transform skewed
+of candidates - feature subsets, preprocessing strategies (log-transform skewed
 size features, mean vs. median imputation), and Ridge/Random Forest
-hyperparameter grids — through the same nested protocol, logging every run
+hyperparameter grids - through the same nested protocol, logging every run
 (config, features, params, seed, git commit, nested + subgroup metrics,
 selected/rejected) to `results/experiments.csv`.
 
@@ -99,7 +99,7 @@ selected/rejected) to `results/experiments.csv`.
 - **Selection:** MAE-first; among candidates within 1 MAE unit of the best,
   prefer lower fold-std (geographic consistency), then lower subgroup-MAE spread
   (equity). Baselines are references, never winners.
-- **Selected model:** a **two-feature (income + renter share) Random Forest** —
+- **Selected model:** a **two-feature (income + renter share) Random Forest** -
   it ties the four-feature forest on MAE (26.2) while being the most consistent
   across folds (±1.4, the lowest of any candidate). The held-out test set, scored
   once after selection, gives MAE 23.0, confirming the nested estimate held.
@@ -120,7 +120,7 @@ Out-of-fold MAE within fixed subgroups for the selected model:
 The project-relevant finding: the model is **roughly even across zero-supply vs.
 has-infrastructure areas** (≈ 26 either way), so it does not systematically fail
 in the under-built communities the underserved screen targets. Its weakness is
-**high-income, high-adoption** areas, where adoption varies most — a caution for
+**high-income, high-adoption** areas, where adoption varies most - a caution for
 prediction, not for the equity screen.
 
 ## What the models learned, and where they fail
@@ -130,7 +130,7 @@ prediction, not for the equity screen.
   permutation importance on the test set. Renter share, population, and
   household count contribute little.
 - **Error analysis.** Out-of-sample absolute error is larger for higher-income
-  codes (MAE ≈ 32 vs. ≈ 14 for lower-income) and for larger ZCTAs — affluent
+  codes (MAE ≈ 32 vs. ≈ 14 for lower-income) and for larger ZCTAs - affluent
   high-adoption areas have the widest spread and are hardest to predict.
 - **Outlier sensitivity.** Capping the target at the training 99th percentile
   (learned from training rows only, scored against the original uncapped test
@@ -146,7 +146,7 @@ Figures: `06_model_comparison.png`, `07_predicted_vs_actual.png`,
    min over candidates' outer-fold scores is itself a selection step, so the
    selected candidate's own nested MAE (26.25) is mildly optimistic. A fully
    nested procedure (re-select the best candidate inside each outer fold) gives
-   26.84 — a residual selection bias of ~+0.6. It picked the four-feature forest
+   26.84 - a residual selection bias of ~+0.6. It picked the four-feature forest
    in 4 of 5 folds and the two-feature forest in 1.
 2. **Two-feature vs four-feature RF: not significantly different.** Paired over
    the five outer folds, mean MAE gap 0.41 (two-feature better in 3/5), paired-t
@@ -187,18 +187,18 @@ mainstream). Full shortlist: `data/processed/candidate_underserved_zctas.csv`.
 
 Figures: `10_cluster_selection.png`, `11_cluster_map.png`.
 
-## ZCTA charging-need ranking (`src/rank_need.py`) — the planning track
+## ZCTA charging-need ranking (`src/rank_need.py`) - the planning track
 
 Two predefined rankings over the 418 Colorado codes, percentile-normalized
 (robust to heavy-tailed supply) with fixed, un-tuned weights:
 
-- **Approach 1 — access-only baseline:** rank by public-charging scarcity per
+- **Approach 1 - access-only baseline:** rank by public-charging scarcity per
   household. Low supply alone does not prove high need.
-- **Approach 2 — demand + equity + access composite:** three separate
+- **Approach 2 - demand + equity + access composite:** three separate
   components. Demand is **observed** adoption, not the regression prediction
   (this avoids compounding the model's income bias with its prediction error,
   but observed adoption still correlates with income, r ≈ 0.72, so demand alone
-  would still favour wealthier areas — the separate **equity** component, not
+  would still favour wealthier areas - the separate **equity** component, not
   the observed-vs-predicted choice, is what offsets that). Access is charging
   scarcity; equity blends renter share and lower income. Base weights demand
   0.33 / access 0.34 / equity 0.33.
@@ -227,7 +227,7 @@ components in `need_ranking.csv`; the website shows the top 12 inline.
 
 **Special-use flag.** A documented rule (renter share = 100% OR
 persons-per-household > 5; cohort 99th pct ~3.4) flags 3 institutional/
-group-quarters ZCTAs — **80840 (U.S. Air Force Academy)**, 81062, 80902 — two of
+group-quarters ZCTAs - **80840 (U.S. Air Force Academy)**, 81062, 80902 - two of
 them tier-1. They are kept in the ranking with a `special_use_flag` column, not
 dropped. 80840's "100% renter, zero public ports, ~9.5 persons/household"
 profile is institutional housing, so its #1 rank should not be read as an
@@ -239,12 +239,12 @@ would serve the public need verifying. See `special_use_audit` in the report.
 - **Broad tiers, not exact ranks (stability verified).** Bootstrap resampling
   (scores and tiers recomputed per resample) shows a code's priority moves only
   a little: median **percentile movement 0.024 (~10 of 418 positions)**, and
-  **tier retention 0.97**. The two agree — codes stay in their tier because they
+  **tier retention 0.97**. The two agree - codes stay in their tier because they
   move little. An earlier draft's "76 positions" was an artifact of comparing
   integer ranks across different-sized bootstrap lists (a size-n draw keeps only
   ~63% of codes); it is corrected to the scale-invariant percentile measure.
   - *What 0.97 retention means:* stability **under the chosen bootstrap
-    procedure** — how often a ZCTA keeps its tier when the cohort is resampled —
+    procedure** - how often a ZCTA keeps its tier when the cohort is resampled -
     **not** a 97% probability that the areas are correct station locations.
   - *Reproducibility (fixed in `need_ranking_report.json`):* 200 bootstrap
     resamples of the 418-code cohort (with replacement, seed 42); components,
@@ -255,13 +255,13 @@ would serve the public need verifying. See `special_use_audit` in the report.
 - **Coverage audit.** 418 of 500 Colorado codes are rankable; 82 are not
   (missing income/household data or households < 100). The un-rankable codes are
   mostly tiny/rural and 74% have no public station (vs 35% of the rankable
-  cohort) — potentially *more* under-served. Reported as a separate group, not
+  cohort) - potentially *more* under-served. Reported as a separate group, not
   dropped. A full Colorado Census-ZCTA enumeration needs a ZIP-to-ZCTA crosswalk
   (future work).
 - **Access ties, handled tie-aware.** 146 of 418 codes (35%) have exactly zero
   public supply and share one access score. Selecting a top-30 from that block
-  is arbitrary — across 500 tie-break orderings its lower-income share ranges
-  0.37–0.87 — so we report the *entire* tied group and compare full priority
+  is arbitrary - across 500 tie-break orderings its lower-income share ranges
+  0.37–0.87 - so we report the *entire* tied group and compare full priority
   groups (sizes stated), not an arbitrary top-30. Tie-aware comparison:
 
   | Priority group (full) | n | Lower-income | Renter-heavy | Mean income |
@@ -280,7 +280,7 @@ would serve the public need verifying. See `special_use_audit` in the report.
   a low-ownership, renter-heavy, low-income, zero-supply area can still reach the
   top tier.
 - **Household coverage (renamed).** The top tier (84 codes) contains ~546k
-  households (~228k renter households) — the population **living in** the
+  households (~228k renter households) - the population **living in** the
   identified priority areas (coverage), NOT households proven to gain access.
   Actual access improvement needs a proposed station location and travel-distance
   analysis (the H3 stage).
@@ -298,7 +298,7 @@ and ACS 2024 B25070 (renter cost burden).
 
 Each ZCTA is classified by its Census-2020 **urban population share**:
 urban-dominant (≥80%), rural-dominant (≤20%), or mixed. This is a ZCTA-level
-comparison, **not** point-in-polygon classification of each charger — a ZCTA can
+comparison, **not** point-in-polygon classification of each charger - a ZCTA can
 straddle the urban boundary, so "mixed" is its own class. Full geospatial
 classification is the later H3 stage.
 
@@ -325,27 +325,27 @@ data here), not a verified geographic finding.
 ZCTAs with valid B25070 data**, the **median ZCTA has 51% of renter households
 cost-burdened** (≥30% of income on rent; "not computed" excluded from the
 denominator); weighting by renter households (~763k rent-computed renters in
-those ZCTAs) gives **~53%**. These are NOT an all-Colorado figure — the 63
-unmatched/zero-renter ZCTAs are excluded — and describe a typical ZCTA vs a
+those ZCTAs) gives **~53%**. These are NOT an all-Colorado figure - the 63
+unmatched/zero-renter ZCTAs are excluded - and describe a typical ZCTA vs a
 typical renter household in a covered ZCTA. Higher median in urban-dominant (54%)
 than rural (45%) ZCTAs. ACS margins of error are proportionally large for small
 renter populations, so tiny-area shares are indicative only.
 
 **Vintages (documented).** Urban/rural = 2020 Census DHC; renter burden +
 households = 2020–2024 ACS 5-year; EV/stations = 2026 snapshots. Different years
-and methods — comparisons are descriptive. Figures: `14_urban_rural_ports.png`,
+and methods - comparisons are descriptive. Figures: `14_urban_rural_ports.png`,
 `15_renter_cost_burden.png`. Data: `urban_rural_affordability.csv`,
 `…_report.json`.
 
 ## Interpretation, limitations, and what this does not prove
 
 - **Two objectives, kept separate.** *Primary (planning):* which communities may
-  benefit most from new charging — clustering + need ranking. *Supporting:* how
-  socioeconomics relate to existing adoption — regression, as demand evidence.
+  benefit most from new charging - clustering + need ranking. *Supporting:* how
+  socioeconomics relate to existing adoption - regression, as demand evidence.
 - **Descriptive, not causal.** Income predicts adoption well, but this is
   association from a ZIP↔ZCTA proxy join across mixed time periods.
 - **Equity caveat, handled explicitly.** A model of current ownership encodes
-  income inequality — a demand-only ranking reaches mean income $134k. The need
+  income inequality - a demand-only ranking reaches mean income $134k. The need
   ranking therefore uses observed demand as only one of three components and
   reports the equity-weighted ranking alongside.
 - **Ranks are candidate flags, not verdicts.** Individual ranks move under

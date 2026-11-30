@@ -17,17 +17,26 @@
 <header class="site-header">
 <div class="container nav-wrap">
 <a class="brand" href="index.html">Colorado EV Access</a>
-<button class="menu-toggle" aria-label="Toggle navigation" aria-expanded="false">☰</button>
-<nav class="nav-links">
-<a href="index.html">Project home</a>
-<a href="index.html#models">Models &amp; Evaluation</a>
-<a href="index.html#m-ranking">ZCTA need ranking</a>
+<button class="menu-toggle" aria-label="Toggle navigation" aria-controls="primary-nav" aria-expanded="false">☰</button>
+<nav class="nav-links" id="primary-nav" aria-label="Primary">
+<a href="index.html#top">Overview</a>
+<a href="index.html#questions">Research</a>
+<a href="index.html#data">Data</a>
+<a href="index.html#models">Models &amp; Results</a>
 <a href="site-selection.html" aria-current="page">Site Selection</a>
-<a href="#ss-method">Method</a>
-<a href="#ss-limits">Limitations</a>
+<a href="index.html#about">About</a>
 </nav>
 </div>
 </header>
+
+<nav class="subnav" aria-label="On this page">
+<div class="container subnav-inner">
+<span class="subnav-label">Site Selection:</span>
+<a href="#ss-explorer">Map Explorer</a>
+<a href="#ss-method">Methodology</a>
+<a href="#ss-limits">Limitations</a>
+</div>
+</nav>
 
 <main class="ss-main">
 <section class="ss-intro">
@@ -48,7 +57,7 @@ see the weight sensitivity below.
 </div>
 </section>
 
-<section class="container ss-app" aria-label="Interactive screening map">
+<section class="container ss-app" id="ss-explorer" aria-label="Interactive screening map">
 <div class="ss-controls" role="group" aria-label="Map controls">
 <label class="ss-field">County
 <select id="ss-county">

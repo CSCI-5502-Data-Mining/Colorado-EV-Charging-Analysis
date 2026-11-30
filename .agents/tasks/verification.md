@@ -1,4 +1,4 @@
-# Verification — Reproducible Colorado EV pipeline
+# Verification - Reproducible Colorado EV pipeline
 
 All commands were run from the repo root through the repo-local `.venv`
 (`./.venv/bin/python`), Python 3.9.6 on macOS. The `CENSUS_API_KEY` was never
@@ -7,12 +7,12 @@ printed, echoed, or written anywhere; it is referenced only by name.
 ## 1. Environment and dependencies
 
 - Recreated `.venv` fresh: `python3 -m venv .venv`, upgraded pip, then
-  `pip install -r requirements.txt` — exit 0.
+  `pip install -r requirements.txt` - exit 0.
 - Resolved versions (Python 3.9.6): pandas 2.3.3, numpy 2.0.2, matplotlib 3.9.4,
   requests 2.32.5, python-dotenv 1.2.1, pytest 8.4.2. All import cleanly.
 - `requirements.txt` additions (pinned to match existing style):
-  - `python-dotenv>=1.0,<2` — auto-load `CENSUS_API_KEY` from `.env`.
-  - `pytest>=8,<9` — optional offline test runner (tests also run under unittest).
+  - `python-dotenv>=1.0,<2` - auto-load `CENSUS_API_KEY` from `.env`.
+  - `pytest>=8,<9` - optional offline test runner (tests also run under unittest).
   - Existing four pins unchanged.
 - `.venv/` is git-ignored (`git check-ignore .venv` → `.venv`). `.env` is also
   git-ignored and NOT tracked (`git ls-files .env` → empty).
@@ -78,7 +78,7 @@ the temp file:
 ./.venv/bin/python src/fetch_acs.py --output .agents/tasks/_acs_tmp.csv
 ```
 
-Result: exit 0. **Live authentication succeeded** — wrote 33,772 national ZCTA
+Result: exit 0. **Live authentication succeeded** - wrote 33,772 national ZCTA
 rows (33,773 lines incl. header). Temp header:
 `NAME,B01003_001E,B19013_001E,B25003_001E,B25003_003E,zip code tabulation area`.
 
@@ -88,13 +88,13 @@ Committed `data/raw/acs_zcta_2024.csv` was **unchanged**: identical size
 after. Temp file deleted. The key value never appeared in stdout.
 
 (The only stdout noise was an unrelated `NotOpenSSLWarning` from urllib3 about
-macOS LibreSSL — not from pipeline code, not a FutureWarning.)
+macOS LibreSSL - not from pipeline code, not a FutureWarning.)
 
 ## 5. Test suite (offline)
 
 - `./.venv/bin/python -m unittest discover -s tests -v` → OK, 1 test passed.
 - `./.venv/bin/python -m pytest -q tests` → 1 passed. (14 warnings are
-  `PyparsingDeprecationWarning` emitted from inside matplotlib's own modules —
+  `PyparsingDeprecationWarning` emitted from inside matplotlib's own modules -
   third-party library code, not our pipeline, not FutureWarnings.)
 
 Both runs are fully offline.
@@ -142,4 +142,4 @@ Only intended edits appear. The processed `.csv`/`.json` other than
 `quality_report.json` do not show because `data/*.csv` is git-ignored by design
 (only `quality_report.json` is tracked). `.env` is not tracked. The root
 `plan.md` is the pre-existing Milestone 2 brief (not modified). Nothing was
-committed or pushed — all changes are left staged/unstaged for the user.
+committed or pushed - all changes are left staged/unstaged for the user.

@@ -1,4 +1,4 @@
-# Implementation Plan — Reproducible Colorado EV pipeline
+# Implementation Plan - Reproducible Colorado EV pipeline
 
 Goal: make the repo reproducible end-to-end (venv → deps → `.env` auto-load → `prepare_and_eda.py` regenerates all processed outputs + 5 figures → ACS fetch verified without clobbering the committed CSV → tests pass offline → docs updated), and verify it by actually running it. All paths are absolute under the repo root `/Users/abdullahbharde/CU Boulder/Data Mining/Group Project/Colorado-EV-Charging-Analysis` or repo-root-relative. Do NOT create a git worktree, do NOT commit or push, do NOT print the Census key.
 
@@ -28,7 +28,7 @@ Snapshot rows kept 161,053; EVs all classes 215,105; AFDC filtered stations 2,91
       Files: `.venv/` (git-ignored; not tracked)
       Verify: run
       `rm -rf ".venv" && python3 -m venv .venv && ./.venv/bin/python -m pip install --upgrade pip && ./.venv/bin/python -m pip install -r requirements.txt`
-      then `./.venv/bin/python -c "import pandas,numpy,matplotlib,requests,dotenv,pytest;print(pandas.__version__,numpy.__version__,matplotlib.__version__)"` — all import without error and prints resolved versions (expect numpy 2.0.x on Python 3.9). If pip cannot resolve a pin on 3.9, record the actual resolution error in `.agents/tasks/plan.md` findings and relax only the offending pin minimally (document why) before continuing.
+      then `./.venv/bin/python -c "import pandas,numpy,matplotlib,requests,dotenv,pytest;print(pandas.__version__,numpy.__version__,matplotlib.__version__)"` - all import without error and prints resolved versions (expect numpy 2.0.x on Python 3.9). If pip cannot resolve a pin on 3.9, record the actual resolution error in `.agents/tasks/plan.md` findings and relax only the offending pin minimally (document why) before continuing.
 
 - [ ] 3. Make `src/fetch_acs.py` auto-load `.env` without breaking existing `os.environ` usage.
       At import time, before reading `os.environ.get('CENSUS_API_KEY')`, call `python-dotenv`'s `load_dotenv()` guarded by `try/except ImportError` (so the module still runs if dotenv is absent) and loading from the repo-root `.env` (`ROOT / '.env'`, `override=False` so a real exported env var still wins). Do not print the key. Keep the `--key` arg and the existing default `os.environ.get('CENSUS_API_KEY')` behavior intact.
@@ -52,7 +52,7 @@ Snapshot rows kept 161,053; EVs all classes 215,105; AFDC filtered stations 2,91
       Files: temp file only (e.g. `$TMPDIR/acs_verify.csv`); no tracked files change
       Verify: run
       `TMP_ACS="$(mktemp -t acs_verify).csv" && ./.venv/bin/python src/fetch_acs.py --output "$TMP_ACS" && head -1 "$TMP_ACS" | grep -q "zip code tabulation area" && wc -l "$TMP_ACS" && rm -f "$TMP_ACS"`
-      — on success the temp file has a header row containing `zip code tabulation area` and many data rows, and the committed `data/raw/acs_zcta_2024.csv` is unchanged (confirm its size/mtime did not change). If the network or key is unavailable, DO NOT treat it as failure: record "ACS live fetch skipped — network/key unavailable" in the step report and re-confirm step 5 already ran the pipeline successfully from the present `data/raw/acs_zcta_2024.csv`. Never print the key.
+      - on success the temp file has a header row containing `zip code tabulation area` and many data rows, and the committed `data/raw/acs_zcta_2024.csv` is unchanged (confirm its size/mtime did not change). If the network or key is unavailable, DO NOT treat it as failure: record "ACS live fetch skipped - network/key unavailable" in the step report and re-confirm step 5 already ran the pipeline successfully from the present `data/raw/acs_zcta_2024.csv`. Never print the key.
 
 - [ ] 7. Run the test suite offline and confirm all tests pass.
       The tests are stdlib `unittest`; also exercise the pytest path since it is now installed.
@@ -60,7 +60,7 @@ Snapshot rows kept 161,053; EVs all classes 215,105; AFDC filtered stations 2,91
       Verify: `./.venv/bin/python -m unittest discover -s tests -v` reports OK (all pass), and `./.venv/bin/python -m pytest -q tests` also passes. Both run fully offline.
 
 - [ ] 8. Update `README.md` "Reproduce the Milestone 2 analysis" section for the real workflow.
-      Reflect: `python-dotenv` auto-loads `.env` (copy `.env.example` to `.env`, fill `CENSUS_API_KEY`, then just `python src/fetch_acs.py` — no manual `export` needed, though `export`/PowerShell `$env:` still works and takes precedence); note the ACS step is optional because `data/raw/acs_zcta_2024.csv` may already be present and the pipeline runs without a live fetch; keep both `python -m unittest discover -s tests` and add `pytest` as an alternative; keep all paths repo-root-relative with the real raw filenames. Do not reintroduce machine-specific absolute paths.
+      Reflect: `python-dotenv` auto-loads `.env` (copy `.env.example` to `.env`, fill `CENSUS_API_KEY`, then just `python src/fetch_acs.py` - no manual `export` needed, though `export`/PowerShell `$env:` still works and takes precedence); note the ACS step is optional because `data/raw/acs_zcta_2024.csv` may already be present and the pipeline runs without a live fetch; keep both `python -m unittest discover -s tests` and add `pytest` as an alternative; keep all paths repo-root-relative with the real raw filenames. Do not reintroduce machine-specific absolute paths.
       Files: `README.md`
       Verify: `grep -n "python-dotenv\|\.env\|fetch_acs\|prepare_and_eda\|unittest\|pytest" README.md` shows the updated instructions, and `grep -c "/Users/" README.md` returns 0.
 

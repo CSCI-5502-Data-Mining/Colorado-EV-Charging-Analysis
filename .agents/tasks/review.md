@@ -1,6 +1,6 @@
 # Reproducible Colorado EV pipeline: `.env` auto-load, pinned deps, path hygiene
 
-The change makes the Colorado EV charging repo reproducible end to end: it pins the two missing dependencies (`python-dotenv`, `pytest`), wires both `src` scripts to auto-load `CENSUS_API_KEY` from a git-ignored `.env` without disturbing existing `os.environ`/`--key` behavior, strips machine-specific absolute paths out of the tracked `quality_report.json`, and rewrites `README.md` / `data/README.md` into a one-command-at-a-time reproduction path. The coder recreated a clean `.venv`, ran the full pipeline with FutureWarnings elevated to errors, verified a live ACS fetch to a throwaway temp path, and ran the test suite offline — all recorded in the verification note. The surface area is small and surgical; no cleaning/EDA logic changed.
+The change makes the Colorado EV charging repo reproducible end to end: it pins the two missing dependencies (`python-dotenv`, `pytest`), wires both `src` scripts to auto-load `CENSUS_API_KEY` from a git-ignored `.env` without disturbing existing `os.environ`/`--key` behavior, strips machine-specific absolute paths out of the tracked `quality_report.json`, and rewrites `README.md` / `data/README.md` into a one-command-at-a-time reproduction path. The coder recreated a clean `.venv`, ran the full pipeline with FutureWarnings elevated to errors, verified a live ACS fetch to a throwaway temp path, and ran the test suite offline - all recorded in the verification note. The surface area is small and surgical; no cleaning/EDA logic changed.
 
 Watch for: nothing blocking. The secret-handling, path-hygiene, and no-deletion criteria all hold under spot-check (confirmed). The verification note's live-ACS and full-pipeline runs are taken from the coder's evidence per the task constraint, not re-run (confirmed not re-run by design).
 
@@ -8,11 +8,11 @@ Watch for: nothing blocking. The secret-handling, path-hygiene, and no-deletion 
 
 ## High-level view
 
-Dependencies are pinned in the project's existing `>=,<` style — `python-dotenv>=1.0,<2` and `pytest>=8,<9` appended, the original four pins untouched. The note records a clean resolve on Python 3.9.6, so the pins are not just plausible but verified to install.
+Dependencies are pinned in the project's existing `>=,<` style - `python-dotenv>=1.0,<2` and `pytest>=8,<9` appended, the original four pins untouched. The note records a clean resolve on Python 3.9.6, so the pins are not just plausible but verified to install.
 
 The `.env` auto-load is implemented identically in both scripts: a `try/except ImportError` guard around `load_dotenv(ROOT / '.env', override=False)` at import time. `override=False` keeps an exported env var authoritative, and the key is still read inside `main()` via the pre-existing `os.environ.get`/`--key` path, so nothing about the old interface breaks and the module still runs if dotenv is absent.
 
-Secret hygiene is clean. `.env` is git-ignored and untracked; `.env.example` carries only a `your_census_api_key_here` placeholder and is trackable. The actual key value appears in no edited file, doc, log, or the verification note — the only long alphanumeric token flagged in a scan was the word "PyparsingDeprecationWarning".
+Secret hygiene is clean. `.env` is git-ignored and untracked; `.env.example` carries only a `your_census_api_key_here` placeholder and is trackable. The actual key value appears in no edited file, doc, log, or the verification note - the only long alphanumeric token flagged in a scan was the word "PyparsingDeprecationWarning".
 
 Path hygiene is fixed at the source: `prepare_and_eda.py` now routes the three `source_files` entries through a `_rel_to_root` helper, so the regenerated `quality_report.json` records `data/raw/...` relative paths instead of the previous `/Users/abdullahbharde/...` absolutes. No tracked file carries a machine-specific absolute path.
 
@@ -37,7 +37,7 @@ python-dotenv>=1.0,<2  # auto-load CENSUS_API_KEY from .env in src scripts
 pytest>=8,<9  # optional offline test runner (tests also run under unittest)
 ```
 
-The original `pandas>=2.2,<3`, `numpy>=2.0,<3`, `matplotlib>=3.8,<4`, `requests>=2.31,<3` are unchanged (confirmed in diff). The note records a fresh `.venv` install resolving to pandas 2.3.3 / numpy 2.0.2 / matplotlib 3.9.4 / requests 2.32.5 / python-dotenv 1.2.1 / pytest 8.4.2 on Python 3.9.6 — so the pins resolve on the stated interpreter, not just in theory (confirmed via diff; install result taken from note).
+The original `pandas>=2.2,<3`, `numpy>=2.0,<3`, `matplotlib>=3.8,<4`, `requests>=2.31,<3` are unchanged (confirmed in diff). The note records a fresh `.venv` install resolving to pandas 2.3.3 / numpy 2.0.2 / matplotlib 3.9.4 / requests 2.32.5 / python-dotenv 1.2.1 / pytest 8.4.2 on Python 3.9.6 - so the pins resolve on the stated interpreter, not just in theory (confirmed via diff; install result taken from note).
 
 ### `.env` auto-load leaves the old interface intact
 
@@ -88,14 +88,14 @@ The note records both `unittest discover` (OK, 1 test) and `pytest -q` (1 passed
 <details>
 <summary>File map</summary>
 
-- `requirements.txt` — added `python-dotenv>=1.0,<2` and `pytest>=8,<9`; original four pins unchanged.
-- `src/fetch_acs.py` — guarded import-time `load_dotenv(ROOT/'.env', override=False)`; `--key`/`os.environ` path intact.
-- `src/prepare_and_eda.py` — same `.env` auto-load; new `_rel_to_root` helper; `source_files` now repo-root-relative.
-- `data/processed/quality_report.json` — regenerated; `source_files` now relative paths, no `/Users/` absolutes.
-- `figures/01`–`05*.png` — regenerated by the pipeline run (modified, not deleted).
-- `README.md` — reproduce section rewritten: venv → install → copy `.env.example` → optional fetch → pipeline → view outputs → tests.
-- `data/README.md` — ACS acquisition row updated to the `.env` workflow; real raw filenames confirmed.
-- `.env.example` — placeholder key template (trackable); `.env` itself git-ignored and untracked.
+- `requirements.txt` - added `python-dotenv>=1.0,<2` and `pytest>=8,<9`; original four pins unchanged.
+- `src/fetch_acs.py` - guarded import-time `load_dotenv(ROOT/'.env', override=False)`; `--key`/`os.environ` path intact.
+- `src/prepare_and_eda.py` - same `.env` auto-load; new `_rel_to_root` helper; `source_files` now repo-root-relative.
+- `data/processed/quality_report.json` - regenerated; `source_files` now relative paths, no `/Users/` absolutes.
+- `figures/01`–`05*.png` - regenerated by the pipeline run (modified, not deleted).
+- `README.md` - reproduce section rewritten: venv → install → copy `.env.example` → optional fetch → pipeline → view outputs → tests.
+- `data/README.md` - ACS acquisition row updated to the `.env` workflow; real raw filenames confirmed.
+- `.env.example` - placeholder key template (trackable); `.env` itself git-ignored and untracked.
 
 Full diff: `git diff HEAD` from the repo root.
 
