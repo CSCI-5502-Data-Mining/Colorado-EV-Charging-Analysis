@@ -224,8 +224,9 @@ def draw_county_screening(path, label, county5070, zctas, munis, cells, stations
     # (a) screening rank quintiles
     ax = axes[0]
     base(ax)
-    q = np.ceil(el['screening_rank'].astype(float) / n * 5).clip(1, 5).astype(int)
-    for k in range(1, 6):
+    import site_selection_rank as sr
+    q = sr.priority_group(el['screening_rank'].to_numpy(), n).to_numpy(dtype=int)
+    for k in range(1, sr.PRIORITY_GROUPS + 1):
         part = el[q == k]
         if len(part):
             part.plot(ax=ax, color=RANK_COLORS[k - 1], edgecolor='none')

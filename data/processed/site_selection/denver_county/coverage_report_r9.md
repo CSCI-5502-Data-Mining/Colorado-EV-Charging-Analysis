@@ -1,6 +1,6 @@
 # Denver County: Preliminary H3 Screening Rank and H3 coverage report (res 9)
 
-Generated 2026-11-30T07:13:24+00:00 by `src/site_selection_study_areas.py`. Machine-readable:
+Generated 2026-11-30T07:30:04+00:00 by `src/site_selection_study_areas.py`. Machine-readable:
 `coverage_report_r9.json`. Ranked table: `h3_screening_r9.csv`.
 
 > **Preliminary H3 Screening Rank.** A within-county screening order for further study, not a siting decision. It
@@ -57,7 +57,10 @@ Generated 2026-11-30T07:13:24+00:00 by `src/site_selection_study_areas.py`. Mach
   low_residential_catchment 1035, mostly_water 22, mostly_outside_county 15. Eligible cells with imputed equity: 2; with partial
   equity data: 0.
 - Score: min 0.069, p25 0.393, median 0.515, p75 0.606, max 0.904. Top 10% = 244 cells; 38 of
-  them stay in the top 10% under all 8 weight sets.
+  them stay in the top 10% under all 8 weight sets (`scenarios_in_top10pct`; a sensitivity result, not a
+  probability of correctness).
+- Priority groups (display only, quintiles of the rank; same classes as the map):
+  group 1 ranks 1-487; group 2 ranks 488-974; group 3 ranks 975-1,462; group 4 ranks 1,463-1,949; group 5 ranks 1,950-2,437.
 - Eligible cells under other demand floors: 100 2437, 50 2454, 200 2399 (base 100).
 
 Top 25 cells (component scores are within-county percentiles; rank range is across all weight sets):

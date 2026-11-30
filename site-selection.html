@@ -37,7 +37,8 @@
 <p class="ss-lede">A within-county screening order of H3 resolution-9 hexagons (about 0.1 km² each) for
 further study of public EV charging in <strong>Boulder County</strong> and <strong>Denver County</strong>. Each county
 is ranked separately from 1 to N using three components: a residential demand proxy (40%), the existing
-public charging-access gap (35%), and equity context (25%).</p>
+public charging-access gap (35%), and equity context (25%). The map shows five broad priority groups (quintiles of the
+within-county rank); each hexagon's exact rank is in its details.</p>
 <div class="ss-callout" role="note">
 <strong>Preliminary screening, not a siting decision.</strong> No ranked hexagon is a confirmed or buildable site.
 The rank does not yet include road-network accessibility, traffic or utilization evidence, or site feasibility
@@ -57,7 +58,10 @@ see the weight sensitivity below.
 </label>
 <label class="ss-field">Colour hexagons by
 <select id="ss-theme">
-<option value="rank">Preliminary H3 Screening Rank</option>
+<optgroup label="Preliminary H3 Screening Rank">
+<option value="group" selected>Screening priority group (5 groups)</option>
+<option value="t10">Weight sensitivity: top-10% count (not a probability)</option>
+</optgroup>
 <optgroup label="Charger proximity">
 <option value="km">Distance to nearest public station</option>
 <option value="dcfc_km">Distance to nearest DC fast station</option>
@@ -93,8 +97,8 @@ see the weight sensitivity below.
 </div>
 <aside class="ss-panel" id="ss-panel" aria-live="polite">
 <h2 class="ss-panel-title">Hexagon details</h2>
-<p class="ss-muted">Click a hexagon on the map or a row in the table to see its rank, the three component
-scores, its assigned ZCTA, source vintages, and limitations.</p>
+<p class="ss-muted">Click a hexagon on the map or a row in the table to see its priority group, exact rank,
+weight sensitivity, the three component scores, its assigned ZCTA, source vintages, and limitations.</p>
 </aside>
 </div>
 
@@ -113,7 +117,7 @@ scores, its assigned ZCTA, source vintages, and limitations.</p>
 <div class="ss-table-scroll">
 <table class="ss-table" id="ss-table">
 <thead><tr>
-<th data-key="rank" data-type="num" aria-sort="ascending"><button type="button">Rank</button></th>
+<th data-key="group" data-type="num" aria-sort="ascending"><button type="button">Priority group</button></th>
 <th data-key="h3" data-type="str"><button type="button">H3 cell</button></th>
 <th data-key="score" data-type="num"><button type="button">Final score</button></th>
 <th data-key="demand" data-type="num"><button type="button">Demand (40%)</button></th>
@@ -124,7 +128,7 @@ scores, its assigned ZCTA, source vintages, and limitations.</p>
 <th data-key="zcta" data-type="str"><button type="button">Assigned ZCTA</button></th>
 <th data-key="tier" data-type="num"><button type="button">M3 tier (context)</button></th>
 <th data-key="muni" data-type="str"><button type="button">Municipality</button></th>
-<th data-key="rmin" data-type="num"><button type="button">Rank range (weights)</button></th>
+<th data-key="t10" data-type="num" title="Weight sets (of those tested) that place the hexagon in the county top 10%. A sensitivity result, not a probability."><button type="button">Top 10% under weight sets</button></th>
 </tr></thead>
 <tbody id="ss-tbody"><tr><td colspan="12" class="ss-muted">Loading…</td></tr></tbody>
 </table>
@@ -160,6 +164,13 @@ burden. Each indicator is ranked within the county.</li>
 <li><strong>Normalization and rank.</strong> Each component is a within-county percentile over eligible hexagons, using
 the same rule as the frozen Milestone 3 ranking. Final score = 0.40·demand + 0.35·access + 0.25·equity. Ranks run
 1 to N within each county. Ties are broken by demand, then access, then H3 ID.</li>
+<li><strong>Priority groups.</strong> The map groups ranked hexagons into five equal-size bands of the within-county
+rank: group 1 is the top 20%, group 5 the bottom 20%. These are the same classes as the county map figures. The groups
+are a display of the rank, not a separate score; the exact rank is shown in each hexagon's details.</li>
+<li><strong>Weight sensitivity per hexagon.</strong> The hexagon is re-ranked under eight weight sets: the 40/35/25 base and
+seven alternatives (equal weights, demand-, access- and equity-heavy, and each component dropped). The indicator counts how
+many of the eight place it in the county top 10%. This is a sensitivity result for fixed test weights. It is not a
+probability that the hexagon is a correct or suitable location.</li>
 <li><strong>Eligibility.</strong> A hexagon is excluded if less than half of it lies inside the county, if water covers
 more than half of it, or if fewer than 100 occupied
 units fall within its 800 m catchment. The second rule keeps remote, unpopulated hexagons (mountains, open space,
@@ -178,8 +189,10 @@ The frozen Milestone 3 ZCTA tier is shown only as context; it is not an input to
 <li>No road-network travel time, traffic counts, charger utilization, or reliability data are included yet. All distances
 are straight-line.</li>
 <li>No grid-capacity, transformer, or electrical-feasibility information is used.</li>
-<li>Equity context is a ZCTA-level value applied to every hexagon in that ZCTA, so it does not vary within a ZCTA. ACS
-estimates carry margins of error.</li>
+<li>Equity context is a ZCTA-level value applied to every hexagon in that ZCTA, so it does not vary within a ZCTA and is
+not measured separately for each hexagon. ACS estimates carry margins of error.</li>
+<li>Neighbouring hexagons' 800 m residential catchments overlap. Several adjacent top-ranked hexagons may represent the same
+geographic opportunity, not separate ones.</li>
 <li>2020 block counts include Census disclosure-avoidance noise and predate recent development.</li>
 <li>EV registrations, the Milestone 3 demand measure, are not charger use; this page uses housing units as the demand proxy.</li>
 <li>The weights are proposed, not validated. The sensitivity table shows how far ranks move under other weight sets.</li>

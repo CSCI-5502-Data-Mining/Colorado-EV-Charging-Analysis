@@ -9,8 +9,8 @@
   const RES = 9;
   const DATA_URL = (slug) => `site-selection/data/${slug}_r${RES}.json`;
   const cache = {};
-  const state = { slug: null, data: null, rows: [], byH3: new Map(), theme: "rank", selected: null,
-                  sortKey: "rank", sortDir: 1, filter: "", page: 0, pageSize: 25 };
+  const state = { slug: null, data: null, rows: [], byH3: new Map(), theme: "group", selected: null,
+                  sortKey: "group", sortDir: 1, filter: "", page: 0, pageSize: 25 };
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -18,6 +18,11 @@
   const pct = (v) => (v == null ? "n/a" : `${(100 * v).toFixed(1)}%`);
   const money = (v) => (v == null ? "n/a" : `$${Math.round(v).toLocaleString()}`);
   const int = (v) => (v == null ? "n/a" : Math.round(v).toLocaleString());
+  const distM = ([la1, lo1], [la2, lo2]) => {   // great-circle distance in metres between [lat, lng] points
+    const k = Math.PI / 180, a = Math.sin(((la2 - la1) * k) / 2) ** 2 +
+      Math.cos(la1 * k) * Math.cos(la2 * k) * Math.sin(((lo2 - lo1) * k) / 2) ** 2;
+    return 2 * 6371008.8 * Math.asin(Math.sqrt(a));
+  };
   const REASONS = { low_residential_catchment: "fewer than the minimum occupied units in the 800 m catchment",
                     mostly_water: "more than half of the hexagon is water",
                     mostly_outside_county: "less than half of the hexagon lies inside the county" };
@@ -27,12 +32,20 @@
   const binned = (bins, colors, labels) => ({ bins, colors, labels,
     color(v) { if (v == null) return null; for (let i = 0; i < bins.length; i++) if (v < bins[i]) return colors[i];
                return colors[colors.length - 1]; } });
+  const SENS_COLORS = ["#ece2f0", "#a6bddb", "#1c9099", "#016c59"];
+  const nSets = () => state.data.meta.weight_sets_tested;
+  // Priority groups are equal-size bands (quintiles) of the within-county rank, computed in
+  // src/site_selection_rank.py (priority_group) with the same classes as the county map figures.
+  const groupShare = (g) => { const k = RANK_COLORS.length;
+    return g === 1 ? `top ${100 / k}%` : g === k ? `bottom ${100 / k}%` : `${(g - 1) * 100 / k}–${g * 100 / k}%`; };
   const THEMES = {
-    rank: { title: "Preliminary H3 Screening Rank (within county)", value: (r) => r.rank,
-            scale() { const n = state.data.meta.n_ranked;
-              const lab = [1, 2, 3, 4, 5].map((k) => `ranks ${Math.floor((k - 1) * n / 5) + 1}–${Math.floor(k * n / 5)}`);
-              return { colors: RANK_COLORS, labels: lab,
-                       color: (v) => RANK_COLORS[Math.min(4, Math.max(0, Math.ceil((v / n) * 5) - 1))] }; } },
+    group: { title: "Screening priority group (quintiles of the within-county rank)", value: (r) => r.group,
+             scale() { return { colors: RANK_COLORS, labels: RANK_COLORS.map((_, i) => `Group ${i + 1} · ${groupShare(i + 1)}`),
+                                color: (v) => RANK_COLORS[Math.min(RANK_COLORS.length, Math.max(1, v)) - 1] }; } },
+    t10: { title: "Weight sensitivity: tested weight sets keeping the hexagon in the county top 10%",
+           note: "Sensitivity result, not a probability of correctness.", value: (r) => r.t10,
+           scale() { const w = nSets();
+             return binned([1, 5, w], SENS_COLORS, [`0 of ${w}`, `1–4 of ${w}`, `5–${w - 1} of ${w}`, `${w} of ${w} (every set)`]); } },
     km: { title: "Distance to nearest public station", value: (r) => r.km,
           scale: () => binned([0.5, 1, 2, 3, 5], ["#eff3ff", "#c6dbef", "#9ecae1", "#6baed6", "#3182bd", "#08519c"],
                               ["< 0.5 km", "0.5–1 km", "1–2 km", "2–3 km", "3–5 km", "> 5 km"]) },
@@ -42,7 +55,7 @@
     units: { title: "2020 occupied units within 800 m (catchment, not in-cell households)", value: (r) => r.units,
              scale: () => binned([250, 500, 1000, 2000, 4000], ["#d9f0d3", "#a6dba0", "#5aae61", "#1b7837", "#00441b", "#002910"],
                                  ["100–250", "250–500", "500–1,000", "1,000–2,000", "2,000–4,000", "4,000+"]) },
-    equity: { title: "Equity context score (within-county percentile)", value: (r) => r.equity,
+    equity: { title: "Equity context score (within-county percentile of ZCTA-level ACS values)", value: (r) => r.equity,
               scale: () => binned([0.2, 0.4, 0.6, 0.8], ["#fef0d9", "#fdcc8a", "#fc8d59", "#e34a33", "#b30000"],
                                   ["0.0–0.2", "0.2–0.4", "0.4–0.6", "0.6–0.8", "0.8–1.0"]) },
     income: { title: "Median household income, assigned ZCTA (ACS 2020–2024)", value: (r) => r.income,
@@ -93,7 +106,8 @@
     const el = document.querySelector(".ss-legend");
     let html = `<h4>${esc(t.title)}</h4>`;
     s.colors.forEach((c, i) => { html += `<div><i style="background:${c}"></i>${esc(s.labels[i])}</div>`; });
-    if (state.theme !== "rank") html += `<div><i style="background:${NODATA}"></i>no data (equity missing)</div>`;
+    if (t.note) html += `<p class="ss-legend-note">${esc(t.note)}</p>`;
+    if (["income", "renter", "burden"].includes(state.theme)) html += `<div><i style="background:${NODATA}"></i>no data (ACS estimate missing)</div>`;
     html += `<div><i style="background:#d9d9d9;opacity:.8"></i>ineligible hexagon</div>`;
     html += `<div><i class="ss-dot" style="background:#d95f02"></i>station with DC fast</div>`;
     html += `<div><i class="ss-dot" style="background:#1b9e77"></i>Level 2 / other station</div>`;
@@ -144,9 +158,16 @@
       return { h3: h, rank: c.rank[i], score: c.score[i], demand: c.demand[i], access: c.access[i], equity: c.equity[i],
                units: c.units[i], km: c.km[i], station: c.station[i], outside: c.outside[i], dcfc_km: c.dcfc_km[i],
                zcta: zc, tier: zi.tier == null ? null : zi.tier, m3rank: zi.m3_rank, income: zi.income, renter: zi.renter,
-               burden: zi.burden, hh: zi.hh, muni: c.muni[i], eq_n: c.eq_n[i], rmin: c.rmin[i], rmax: c.rmax[i] };
+               burden: zi.burden, hh: zi.hh, muni: c.muni[i], eq_n: c.eq_n[i], rmin: c.rmin[i], rmax: c.rmax[i],
+               group: c.group[i], t10: c.t10[i] };
     });
     state.byH3 = new Map(state.rows.map((r) => [r.h3, r]));
+    // Ranked hexagons per assigned ZCTA: they all share that ZCTA's equity score.
+    state.zctaCount = new Map();
+    state.rows.forEach((r) => { if (r.zcta) state.zctaCount.set(r.zcta, (state.zctaCount.get(r.zcta) || 0) + 1); });
+    // Centres of the county top 10% (base weights), for the catchment-overlap note.
+    state.topCentres = state.rows.filter((r) => r.rank <= state.data.meta.top10pct_size)
+      .map((r) => ({ h3: r.h3, ll: h3.cellToLatLng(r.h3) }));
     state.stationById = new Map(state.data.stations.id.map((id, i) => [id, i]));
   }
 
@@ -230,19 +251,49 @@
     const contrib = (k) => fmt(w[k] * r[k], 3);
     const eqNote = r.eq_n === 0 ? '<p class="ss-warn">No ACS equity indicator is available for this ZCTA (fewer than 100 ' +
       "households or a missing estimate), so the equity score is the neutral 0.5.</p>" : "";
+    const band = m.priority_groups.find((g) => g.group === r.group) || {};
+    const nSet = m.weight_sets_tested;
+    const sensText = r.t10 === nSet ? `in the top 10% under all ${nSet} tested weight sets`
+      : r.t10 === 0 ? `not in the top 10% under any of the ${nSet} tested weight sets`
+      : `in the top 10% under ${r.t10} of the ${nSet} tested weight sets`;
+    const ll = h3.cellToLatLng(r.h3);
+    const reach = 2 * m.catchment_radius_m;   // two catchment circles overlap when centres are closer than this
+    const overlapTop = state.topCentres.filter((c) => c.h3 !== r.h3 && distM(ll, c.ll) < reach).length;
+    const zShare = r.zcta ? state.zctaCount.get(r.zcta) || 0 : 0;
     $("ss-panel").innerHTML = `
-      <h2 class="ss-panel-title">Preliminary H3 Screening Rank <span class="ss-badge">${r.rank.toLocaleString()} of ${m.n_ranked.toLocaleString()}</span></h2>
+      <h2 class="ss-panel-title">Screening priority group <span class="ss-badge">${r.group} of ${RANK_COLORS.length}</span>
+        <span class="ss-swatch" style="background:${RANK_COLORS[r.group - 1]}"></span></h2>
       <p class="ss-muted">${esc(m.county)} · H3 res ${m.h3_resolution} · <code>${esc(r.h3)}</code><br>
-      Within-county screening order, not a confirmed or buildable site.</p>
+      Group ${r.group} covers ranks ${int(band.rank_min)}–${int(band.rank_max)} of ${m.n_ranked.toLocaleString()} ranked
+      hexagons (${r.group === 1 || r.group === RANK_COLORS.length ? "the " : ""}${groupShare(r.group)}${r.group === 1 ||
+      r.group === RANK_COLORS.length ? "" : " band"}). A within-county screening group, not a confirmed or buildable site.</p>
+      <p class="ss-exact">Exact Preliminary H3 Screening Rank: <b>${r.rank.toLocaleString()}</b> of ${m.n_ranked.toLocaleString()}</p>
       <table>
         <tr><th>Component</th><th>Score</th><th>Weight</th><th>Contribution</th></tr>
         <tr><td>Residential demand proxy</td><td>${fmt(r.demand)}</td><td>${w.demand}</td><td>${contrib("demand")}</td></tr>
         <tr><td>Charging-access gap</td><td>${fmt(r.access)}</td><td>${w.access}</td><td>${contrib("access")}</td></tr>
-        <tr><td>Equity context</td><td>${fmt(r.equity)}</td><td>${w.equity}</td><td>${contrib("equity")}</td></tr>
+        <tr><td>Equity context (ZCTA-level)</td><td>${fmt(r.equity)}</td><td>${w.equity}</td><td>${contrib("equity")}</td></tr>
         <tr><th>Final score</th><th>${fmt(r.score, 4)}</th><th>1.00</th><th></th></tr>
       </table>
       <p class="ss-muted">Scores are within-county percentiles over eligible hexagons (0 to 1). Weights are proposed,
-      not validated. Rank range across ${m.weight_sensitivity.length + 1} weight sets: ${r.rmin}–${r.rmax}.</p>
+      not validated.</p>
+      <h3>Weight sensitivity</h3>
+      <p class="ss-sensline"><span class="ss-sensbadge" style="background:${THEMES.t10.scale().color(r.t10)}"></span>
+      <b>${r.t10} of ${nSet}</b>: ${sensText} (the 40/35/25 base and ${nSet - 1} alternatives). The county top 10% is
+      ranks 1–${m.top10pct_size.toLocaleString()}. Exact rank across these weight sets: ${r.rmin.toLocaleString()}–${r.rmax.toLocaleString()}.</p>
+      <p class="ss-note"><b>This is a sensitivity result, not a probability of correctness.</b> It counts how many fixed,
+      hand-picked weight sets keep this hexagon in the top 10%. It does not measure how likely the hexagon is to be a good
+      or correct location, and the ${nSet} sets are not a random sample of plausible weights.</p>
+      <h3>Reading the equity and demand components</h3>
+      <ul>
+        <li><b>Equity is ZCTA-level, not hexagon-level.</b> It comes from ACS 2020–2024 estimates for the assigned ZCTA
+          (${esc(r.zcta || "none")}) and is not measured separately for each hexagon. ${zShare > 1 ? `All ${zShare.toLocaleString()} ranked
+          hexagons assigned to ZCTA ${esc(r.zcta)} share the same equity score.` : ""} ACS estimates carry margins of error.</li>
+        <li><b>Catchments overlap.</b> Neighbouring hexagons' ${m.catchment_radius_m}-m residential catchments overlap and count
+          many of the same housing units. This hexagon's catchment overlaps those of <b>${overlapTop.toLocaleString()}</b> other
+          top-10% hexagons (centres within ${(reach / 1000).toFixed(1)} km). Several top-ranked hexagons next to each other may
+          represent the same geographic opportunity, not separate ones.</li>
+      </ul>
       <h3>Indicators</h3>
       <ul>
         <li><b>${int(r.units)}</b> occupied housing units (2020) in blocks within ${m.catchment_radius_m} m: a catchment
@@ -251,8 +302,8 @@
           `${st.inside ? "inside" : "outside"} the county)` : ""}. Nearest DC fast: ${fmt(r.dcfc_km, 2)} km. Straight line.</li>
         <li>Assigned ZCTA (centre): <b>${esc(r.zcta || "none")}</b>; frozen Milestone 3 tier
           ${r.tier == null ? "not ranked" : r.tier}${r.m3rank == null ? "" : ` (rank ${r.m3rank} of 418)`}, shown as context only and not used in this score.</li>
-        <li>ZCTA ACS 2020–2024: median income ${money(r.income)}, renter share ${pct(r.renter)}, renter cost burden
-          ${pct(r.burden)}, households ${int(r.hh)}.</li>
+        <li>ZCTA ${esc(r.zcta || "")} ACS 2020–2024 values (the whole ZCTA, not this hexagon): median income ${money(r.income)},
+          renter share ${pct(r.renter)}, renter cost burden ${pct(r.burden)}, households ${int(r.hh)}.</li>
         <li>Municipality at centre (DOLA, context): ${esc(r.muni)}.</li>
       </ul>${eqNote}
       <h3>Source vintages</h3>
@@ -280,7 +331,9 @@
     const inel = Object.entries(m.ineligible_by_reason).map(([k, v]) => `${v.toLocaleString()} ${k.replace(/_/g, " ")}`).join(", ");
     const stat = (v, l) => `<div class="ss-stat"><b>${v}</b>${l}</div>`;
     $("ss-summary").innerHTML =
-      stat(m.n_ranked.toLocaleString(), `eligible hexagons ranked 1–${m.n_ranked.toLocaleString()}`) +
+      stat(m.n_ranked.toLocaleString(), `eligible hexagons, shown in ${m.priority_groups.length} priority groups`) +
+      stat(`${m.top10pct_stable_under_all_weights} of ${m.top10pct_size}`,
+           `top-10% hexagons stay in the top 10% under all ${m.weight_sets_tested} weight sets (sensitivity, not probability)`) +
       stat(m.n_cells.toLocaleString(), `county hexagons (${esc(inel)} not ranked)`) +
       stat(`${m.stations.inside_county} + ${m.stations.station_layer_outside_county}`, "public stations inside + near the county (all used)") +
       stat(ct.occupied_units_in_county_2020.toLocaleString(), "occupied units in county, 2020 (each block once)") +
@@ -296,6 +349,11 @@
     $("ss-sens").innerHTML = `<h2>Weight sensitivity: ${esc(m.county)}</h2>
       <p class="ss-muted">Base weights: demand ${m.weights.demand}, access gap ${m.weights.access}, equity ${m.weights.equity}
       (${esc(m.weights_status)}) The eligible set is fixed and only the weights change.</p>
+      <p class="ss-muted">Per hexagon, the map option "Weight sensitivity" and the table column "Top 10% under weight sets"
+      count how many of the ${m.weight_sets_tested} weight sets (the base plus the ${m.weight_sensitivity.length} below) place the
+      hexagon in the county top 10% (ranks 1–${m.top10pct_size.toLocaleString()}).
+      ${m.top10pct_stable_under_all_weights} of the ${m.top10pct_size} base top-10% hexagons do so under every set. These are
+      sensitivity results for fixed test weights, not probabilities that a hexagon is a correct location.</p>
       <table><thead><tr><th>Scenario</th><th>Demand</th><th>Access</th><th>Equity</th><th>Spearman vs base</th>
       <th>Top-25 overlap</th><th>Top-10% overlap</th><th>Median |rank change|</th></tr></thead><tbody>${rows}</tbody></table>`;
   }
@@ -323,9 +381,10 @@
     state.page = Math.min(state.page, pages - 1);
     const slice = rows.slice(state.page * state.pageSize, (state.page + 1) * state.pageSize);
     $("ss-tbody").innerHTML = slice.length ? slice.map((r) => `<tr tabindex="0" data-h3="${r.h3}"${r.h3 === state.selected ? ' class="ss-selected"' : ""}>
-      <td>${r.rank}</td><td><code>${r.h3}</code></td><td>${fmt(r.score, 4)}</td><td>${fmt(r.demand)}</td><td>${fmt(r.access)}</td>
+      <td><span class="ss-swatch" style="background:${RANK_COLORS[r.group - 1]}"></span>${r.group}</td><td><code>${r.h3}</code></td>
+      <td>${fmt(r.score, 4)}</td><td>${fmt(r.demand)}</td><td>${fmt(r.access)}</td>
       <td>${fmt(r.equity)}</td><td>${int(r.units)}</td><td>${fmt(r.km, 2)}</td><td>${esc(r.zcta || "")}</td>
-      <td>${r.tier == null ? "NR" : r.tier}</td><td>${esc(r.muni)}</td><td>${r.rmin}–${r.rmax}</td></tr>`).join("")
+      <td>${r.tier == null ? "NR" : r.tier}</td><td>${esc(r.muni)}</td><td>${r.t10} / ${state.data.meta.weight_sets_tested}</td></tr>`).join("")
       : '<tr><td colspan="12" class="ss-muted">No hexagons match the search.</td></tr>';
     $("ss-pageinfo").textContent = `Page ${state.page + 1} of ${pages} · ${rows.length.toLocaleString()} hexagons`;
     $("ss-prev").disabled = state.page === 0;
@@ -352,7 +411,7 @@
     $("ss-panel").innerHTML = '<h2 class="ss-panel-title">Hexagon details</h2><p class="ss-muted">Click a hexagon or a table row.</p>';
     // A search or sort from the previous county would hide or reorder the new county's rows.
     $("ss-search").value = "";
-    Object.assign(state, { filter: "", sortKey: "rank", sortDir: 1, page: 0 });
+    Object.assign(state, { filter: "", sortKey: "group", sortDir: 1, page: 0 });
     loadCounty(e.target.value);
   });
   $("ss-theme").addEventListener("change", (e) => { state.theme = e.target.value; if (state.data) restyle(); });
@@ -365,7 +424,7 @@
   document.querySelectorAll("#ss-table th button").forEach((b) => b.addEventListener("click", () => {
     const k = b.parentElement.dataset.key;
     if (state.sortKey === k) state.sortDir *= -1; else { state.sortKey = k; state.sortDir = k === "score" || k === "demand" ||
-      k === "access" || k === "equity" || k === "units" ? -1 : 1; }
+      k === "access" || k === "equity" || k === "units" || k === "t10" ? -1 : 1; }
     state.page = 0;
     renderTable();
   }));
@@ -376,7 +435,8 @@
   // ---- Start ----------------------------------------------------------------------------
   const params = new URLSearchParams(window.location.search);
   const startSlug = ["boulder", "denver"].includes(params.get("county")) ? params.get("county") : "boulder";
-  if (params.get("theme") && THEMES[params.get("theme")]) { state.theme = params.get("theme"); $("ss-theme").value = state.theme; }
+  const themeParam = params.get("theme") === "rank" ? "group" : params.get("theme");   // old links used theme=rank
+  if (themeParam && THEMES[themeParam]) { state.theme = themeParam; $("ss-theme").value = state.theme; }
   $("ss-county").value = startSlug;
   loadCounty(startSlug).then(() => {
     const c = params.get("cell");

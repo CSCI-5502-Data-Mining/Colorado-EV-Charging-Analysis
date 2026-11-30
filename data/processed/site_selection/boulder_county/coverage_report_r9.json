@@ -148,6 +148,41 @@
     },
     "top10pct_size": 267,
     "top10pct_stable_under_all_weights": 42,
+    "weight_sets_tested": 8,
+    "scenarios_in_top10pct_note": "Count of the tested weight sets (base + alternatives) that place the cell in the county top 10%. A sensitivity result, not a probability that the cell is a correct or suitable location.",
+    "priority_groups": [
+      {
+        "group": 1,
+        "rank_min": 1,
+        "rank_max": 532,
+        "n_cells": 532
+      },
+      {
+        "group": 2,
+        "rank_min": 533,
+        "rank_max": 1065,
+        "n_cells": 533
+      },
+      {
+        "group": 3,
+        "rank_min": 1066,
+        "rank_max": 1598,
+        "n_cells": 533
+      },
+      {
+        "group": 4,
+        "rank_min": 1599,
+        "rank_max": 2131,
+        "n_cells": 533
+      },
+      {
+        "group": 5,
+        "rank_min": 2132,
+        "rank_max": 2664,
+        "n_cells": 533
+      }
+    ],
+    "priority_groups_note": "Display grouping: equal-size bands (quintiles) of the within-county rank, the same classes as the county map figure. Not a separate score.",
     "weight_sensitivity": [
       {
         "scenario": "equal",
@@ -707,7 +742,7 @@
   ],
   "outputs": {
     "boulder_county/county_boundary_cells_r9.csv": 49023,
-    "boulder_county/h3_screening_r9.csv": 4769477,
+    "boulder_county/h3_screening_r9.csv": 4789070,
     "boulder_county/h3_zcta_lookup_r9.csv": 1200607,
     "boulder_county/public_stations_r9.geojson": 453621,
     "boulder_county/study_area_boundary.geojson": 82751,
@@ -717,10 +752,10 @@
   },
   "web_asset": {
     "file": "site-selection/data/boulder_r9.json",
-    "bytes": 493483
+    "bytes": 504524
   },
   "shared": {
-    "generated_utc": "2026-11-30T07:13:24+00:00",
+    "generated_utc": "2026-11-30T07:30:04+00:00",
     "library_versions": {
       "python": "3.9.6",
       "h3": "4.4.2",

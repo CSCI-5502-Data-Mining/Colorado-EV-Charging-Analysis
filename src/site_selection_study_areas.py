@@ -321,7 +321,9 @@ def run_county(name, spec, ctx):
     # ---- 9. Write screening tables -------------------------------------------
     scr['screening_label'] = sc['label']
     scr['in_top10pct'] = scr['screening_rank'] <= k10
-    order = ['h3_index', 'h3_resolution', 'screening_rank', 'n_ranked', 'screening_score', 'demand_score',
+    n_ranked = int(scr['eligible'].sum())
+    scr['priority_group'] = sr.priority_group(scr['screening_rank'], n_ranked) if n_ranked else pd.NA
+    order = ['h3_index', 'h3_resolution', 'screening_rank', 'n_ranked', 'priority_group', 'screening_score', 'demand_score',
              'access_score', 'equity_score', 'eligible', 'ineligibility_reason', 'catchment_occupied_units',
              'catchment_blocks'] + [f'catchment_occupied_units_{int(r)}m' for r in sc['catchment_radius_sensitivity_m']] + [
         'nearest_any_km', 'nearest_any_station_id', 'nearest_any_outside_county', 'nearest_dcfc_km',
@@ -376,6 +378,13 @@ def run_county(name, spec, ctx):
         .corr(method='spearman').round(3).to_dict(),
         'top10pct_size': k10,
         'top10pct_stable_under_all_weights': int((eligible['scenarios_in_top10pct'] == len(sc['sensitivity_weights']) + 1).sum()),
+        'weight_sets_tested': len(sc['sensitivity_weights']) + 1,
+        'scenarios_in_top10pct_note': 'Count of the tested weight sets (base + alternatives) that place the cell in the '
+                                      'county top 10%. A sensitivity result, not a probability that the cell is a '
+                                      'correct or suitable location.',
+        'priority_groups': sr.priority_group_bands(len(eligible)) if len(eligible) else [],
+        'priority_groups_note': 'Display grouping: equal-size bands (quintiles) of the within-county rank, the same '
+                                'classes as the county map figure. Not a separate score.',
         'weight_sensitivity': json.loads(sens.to_json(orient='records')),
         'other_sensitivity': alt_rows,
         'eligibility_sensitivity': {str(f): int(sr.eligibility(cells, f, sc['max_water_share'], sc['min_share_in_county'])[0].sum())
@@ -427,7 +436,9 @@ def web_asset(name, spec, rep, table, layer, c4326, zi, ctx) -> dict:
              'dcfc_km': col(e['nearest_dcfc_km'], 3), 'zcta': col(e['assigned_zcta']),
              'muni': e['municipality'].tolist(), 'eq_n': e['equity_indicators_available'].astype(int).tolist(),
              'rmin': e['rank_min_across_weights'].astype(int).tolist(),
-             'rmax': e['rank_max_across_weights'].astype(int).tolist()}
+             'rmax': e['rank_max_across_weights'].astype(int).tolist(),
+             'group': e['priority_group'].astype(int).tolist(),
+             't10': e['scenarios_in_top10pct'].astype(int).tolist()}
     inel = []
     for reason, g in table[~table['eligible']].groupby('ineligibility_reason'):
         inel.append({'reason': reason, 'n_cells': int(len(g)), 'cells': sorted(h3.compact_cells(g['h3_index'].tolist()))})
@@ -455,6 +466,9 @@ def web_asset(name, spec, rep, table, layer, c4326, zi, ctx) -> dict:
             'min_catchment_units': sc['min_catchment_occupied_units'], 'max_water_share': sc['max_water_share'],
             'min_share_in_county': sc['min_share_in_county'],
             'top10pct_size': s['top10pct_size'], 'weight_sensitivity': s['weight_sensitivity'],
+            'weight_sets_tested': s['weight_sets_tested'],
+            'top10pct_stable_under_all_weights': s['top10pct_stable_under_all_weights'],
+            'priority_groups': s['priority_groups'],
             'county_totals': rep['county_totals'], 'stations': rep['stations'],
             'boundary': {k: rep['boundary'][k] for k in ('source', 'vintage', 'geoid', 'name', 'polygon_parts',
                                                          'interior_rings', 'area_km2_epsg5070')},
@@ -533,7 +547,10 @@ Generated {shared['generated_utc']} by `src/site_selection_study_areas.py`. Mach
   {fmt(s['ineligible_by_reason'])}. Eligible cells with imputed equity: {s['equity_imputed_cells']}; with partial
   equity data: {s['equity_partial_cells']}.
 - Score: {fmt(s['score_stats'])}. Top 10% = {s['top10pct_size']} cells; {s['top10pct_stable_under_all_weights']} of
-  them stay in the top 10% under all {len(sens) + 1} weight sets.
+  them stay in the top 10% under all {len(sens) + 1} weight sets (`scenarios_in_top10pct`; a sensitivity result, not a
+  probability of correctness).
+- Priority groups (display only, quintiles of the rank; same classes as the map):
+  {'; '.join(f"group {g['group']} ranks {g['rank_min']:,}-{g['rank_max']:,}" for g in s['priority_groups'])}.
 - Eligible cells under other demand floors: {fmt(s['eligibility_sensitivity'])} (base {list(s['eligibility_sensitivity'])[0]}).
 
 Top {len(top)} cells (component scores are within-county percentiles; rank range is across all weight sets):

@@ -727,6 +727,24 @@ class ScreeningRankTests(unittest.TestCase):
         self.assertTrue(np.isnan(out[1]))
         self.assertEqual((out[0], out[2]), (0.0, 1.0))
 
+    def test_priority_groups_are_equal_rank_bands(self):
+        g = sr.priority_group(pd.Series([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), 10)
+        self.assertEqual(g.tolist(), [1, 1, 2, 2, 3, 3, 4, 4, 5, 5])
+        g = sr.priority_group(pd.Series([1, np.nan, 7], index=[4, 5, 6]), 7)
+        self.assertEqual(g.index.tolist(), [4, 5, 6])          # aligned to the input index
+        self.assertTrue(pd.isna(g[5]))                        # unranked stays unranked
+        self.assertEqual((int(g[4]), int(g[6])), (1, 5))
+        for n in (1, 7, 2437, 2664):
+            b = sr.priority_group_bands(n)
+            self.assertEqual(sum(x['n_cells'] for x in b), n)
+            self.assertEqual(b[0]['rank_min'], 1)
+            self.assertEqual(b[-1]['rank_max'], n)
+            for lo, hi in zip(b, b[1:]):
+                self.assertEqual(hi['rank_min'], lo['rank_max'] + 1)
+        # Same classes as the county map legend: ranks floor((k-1)n/5)+1 .. floor(kn/5).
+        self.assertEqual([(x['rank_min'], x['rank_max']) for x in sr.priority_group_bands(2664)],
+                         [(int((k - 1) * 2664 / 5) + 1, int(k * 2664 / 5)) for k in range(1, 6)])
+
     def test_eligibility_rules_and_order(self):
         df = synthetic_cells(5, catchment_occupied_units=[50, 500, 500, 500, 99.9],
                              water_share=[0.0, 0.9, 0.0, 0.0, 0.0], share_in_county=[1, 1, 0.3, 1, 1])
@@ -865,6 +883,21 @@ class CountyOutputTests(unittest.TestCase):
             self.assertLess(float((exp - e['screening_score']).abs().max()), 2e-6)
             self.assertTrue((t['screening_label'] == 'Preliminary H3 Screening Rank').all())
             self.assertFalse({c.lower() for c in t.columns} & set(sg.FORBIDDEN_CELL_COLUMNS))
+            # Priority group is a display of the rank (quintile bands), never a different ordering.
+            self.assertTrue(t.loc[~t['eligible'], 'priority_group'].isna().all())
+            g = e.sort_values('screening_rank')['priority_group'].astype(int)
+            self.assertTrue(g.is_monotonic_increasing)
+            self.assertEqual(g.tolist(), sr.priority_group(e.sort_values('screening_rank')['screening_rank'],
+                                                           len(e)).astype(int).tolist())
+            self.assertEqual(rep['screening']['priority_groups'], sr.priority_group_bands(len(e)))
+            # Weight-sensitivity count: base + alternatives; base top 10% always counts at least once.
+            n_sets = rep['screening']['weight_sets_tested']
+            self.assertEqual(n_sets, 8)
+            self.assertTrue(e['scenarios_in_top10pct'].between(0, n_sets).all())
+            top = e[e['screening_rank'] <= rep['screening']['top10pct_size']]
+            self.assertTrue((top['scenarios_in_top10pct'] >= 1).all())
+            self.assertEqual(int((e['scenarios_in_top10pct'] == n_sets).sum()),
+                             rep['screening']['top10pct_stable_under_all_weights'])
 
     def test_rank_differs_from_frozen_tier(self):
         _, t = self.load('denver_county')
@@ -914,6 +947,10 @@ class CountyOutputTests(unittest.TestCase):
             self.assertEqual(j['cells']['rank'], e['screening_rank'].astype(int).tolist())
             self.assertEqual(j['meta']['n_ranked'], len(e))
             self.assertEqual(j['meta']['label'], 'Preliminary H3 Screening Rank')
+            self.assertEqual(j['cells']['group'], e['priority_group'].astype(int).tolist())
+            self.assertEqual(j['cells']['t10'], e['scenarios_in_top10pct'].astype(int).tolist())
+            self.assertEqual(j['meta']['weight_sets_tested'], len(j['meta']['weight_sensitivity']) + 1)
+            self.assertEqual(len(j['meta']['priority_groups']), 5)
             inel = set()
             for grp in j['ineligible']:
                 inel |= set(h3.uncompact_cells(grp['cells'], 9))
@@ -932,6 +969,21 @@ class WebPageTests(unittest.TestCase):
         self.assertIn('site-selection/data/${slug}_r${RES}.json', js)   # one county file per selection
         self.assertNotIn('denver_r9.json', js)
         self.assertNotIn('boulder_r9.json', js)
+        # Default view is the broad priority group; exact rank lives in the cell details.
+        self.assertIn('<option value="group" selected>', html)
+        self.assertIn('theme: "group"', js)
+        self.assertIn('Exact Preliminary H3 Screening Rank', js)
+        # Sensitivity indicator is labelled as such, never as a probability of correctness.
+        self.assertIn('not a probability of correctness', js)
+        import re
+        for text in (js, html):
+            for m in re.finditer('probabilit', text.lower()):
+                self.assertIn('not', text.lower()[max(0, m.start() - 12):m.start()], text[m.start() - 40:m.end() + 20])
+        # Equity source and catchment overlap are explained in the detail panel.
+        self.assertIn('Equity is ZCTA-level, not hexagon-level', js)
+        self.assertIn('not measured separately for each hexagon', js)
+        self.assertIn('Catchments overlap', js)
+        self.assertIn('same geographic opportunity', js)
 
 
 if __name__ == '__main__':

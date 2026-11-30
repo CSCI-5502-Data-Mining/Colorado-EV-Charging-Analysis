@@ -147,6 +147,33 @@ def score_and_rank(comp: pd.DataFrame, weights: dict, h3_index: pd.Series) -> pd
     return pd.DataFrame({'score': score, 'rank': rank.reindex(comp.index)})
 
 
+PRIORITY_GROUPS = 5
+
+
+def priority_group(rank, n: int, k: int = PRIORITY_GROUPS):
+    """Broad screening priority group 1..k from a within-county rank 1..n.
+
+    Equal-size rank bands (quintiles for k = 5): group 1 holds the top 1/k of
+    ranked cells. A display grouping of the existing rank; it adds no new
+    information and is not a separate score. NaN ranks stay NaN. Group g
+    holds ranks floor((g-1)n/k)+1 .. floor(gn/k), the classes of the county
+    map figures; with n < k some groups are empty.
+    """
+    r = pd.Series(rank, dtype='float64')
+    if n < 1:
+        raise ValueError('n must be >= 1')
+    g = np.ceil(r / n * k).clip(1, k)
+    return g.astype('Int64')
+
+
+def priority_group_bands(n: int, k: int = PRIORITY_GROUPS) -> list:
+    """Rank range and size of each priority group for n ranked cells."""
+    g = priority_group(np.arange(1, n + 1), n, k)
+    r = pd.Series(np.arange(1, n + 1))
+    return [{'group': int(i), 'rank_min': int(r[g == i].min()), 'rank_max': int(r[g == i].max()),
+             'n_cells': int((g == i).sum())} for i in range(1, k + 1) if (g == i).any()]
+
+
 def screen(df: pd.DataFrame, cfg: dict) -> pd.DataFrame:
     """Eligibility, components, score, and rank for ONE county's cells.
 

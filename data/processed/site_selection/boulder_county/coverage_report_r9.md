@@ -1,6 +1,6 @@
 # Boulder County: Preliminary H3 Screening Rank and H3 coverage report (res 9)
 
-Generated 2026-11-30T07:13:24+00:00 by `src/site_selection_study_areas.py`. Machine-readable:
+Generated 2026-11-30T07:30:04+00:00 by `src/site_selection_study_areas.py`. Machine-readable:
 `coverage_report_r9.json`. Ranked table: `h3_screening_r9.csv`.
 
 > **Preliminary H3 Screening Rank.** A within-county screening order for further study, not a siting decision. It
@@ -57,7 +57,10 @@ Generated 2026-11-30T07:13:24+00:00 by `src/site_selection_study_areas.py`. Mach
   low_residential_catchment 14088, mostly_water 152, mostly_outside_county 10. Eligible cells with imputed equity: 18; with partial
   equity data: 0.
 - Score: min 0.105, p25 0.412, median 0.492, p75 0.588, max 0.883. Top 10% = 267 cells; 42 of
-  them stay in the top 10% under all 8 weight sets.
+  them stay in the top 10% under all 8 weight sets (`scenarios_in_top10pct`; a sensitivity result, not a
+  probability of correctness).
+- Priority groups (display only, quintiles of the rank; same classes as the map):
+  group 1 ranks 1-532; group 2 ranks 533-1,065; group 3 ranks 1,066-1,598; group 4 ranks 1,599-2,131; group 5 ranks 2,132-2,664.
 - Eligible cells under other demand floors: 100 2664, 50 3571, 200 2098 (base 100).
 
 Top 25 cells (component scores are within-county percentiles; rank range is across all weight sets):
