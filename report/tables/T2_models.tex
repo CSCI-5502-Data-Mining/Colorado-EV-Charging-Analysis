@@ -1,0 +1,19 @@
+\begin{table}[t]
+\caption{Regression evaluation, target = EVs per 1,000 households. Nested ZIP3-grouped CV (five outer folds) on 329 training ZCTAs; mean $\pm$ SD over folds. $^{\dagger}$Selected candidate. The procedure-level row repeats candidate selection inside every outer fold and is the headline estimate; the test row is the selected model scored once on four held-out ZIP3 groups ($n=89$).}
+\label{tab:models}
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Model & MAE & RMSE & $R^2$ \\
+\midrule
+Mean baseline & 48.95 $\pm$ 7.61 & 62.9 & -0.12 \\
+Income only (OLS) & 27.78 $\pm$ 2.22 & 41.5 & 0.48 \\
+Ridge, 4 features & 27.57 $\pm$ 2.08 & 40.1 & 0.52 \\
+Random forest, 4 features & 26.66 $\pm$ 1.99 & 38.8 & 0.55 \\
+Random forest, income + renter share$^{\dagger}$ & 26.25 $\pm$ 1.37 & 39.6 & 0.52 \\
+\midrule
+\textbf{Procedure-level (selection nested)} & \textbf{26.84} $\pm$ 1.87 & -- & -- \\
+Held-out test (scored once) & 23.01 & 34.6 & 0.134 \\
+\bottomrule
+\end{tabular}
+\end{table}

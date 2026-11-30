@@ -1,0 +1,155 @@
+{
+  "generated_utc": "2026-11-30T23:27:32.385425+00:00",
+  "git_commit": "4281fc9",
+  "label": "DESCRIPTIVE / EXPLORATORY supplementary analysis. Not a model; changes no Milestone 3 output.",
+  "inputs": [
+    "data/processed/modeling_colorado.csv",
+    "data/processed/urban_rural_affordability.csv",
+    "data/processed/colorado_ev_zcta_clean.csv"
+  ],
+  "sample": "Milestone 3 cluster cohort: Colorado (80/81) ZCTAs, ACS households >= 100, complete adoption, income, renter share, and verified public supply",
+  "definitions": {
+    "renter_share": "ACS 2024 5-year B25003_003E / B25003_001E",
+    "household_denominator": "ACS 2024 5-year B25003_001E (occupied housing units)",
+    "ports_per_1000_households": "AFDC public existing electric ports (L1+L2+DC fast) / households * 1000; no-AFDC-row codes recoded to verified zero",
+    "renter_heavy": "renter_share >= cohort median (0.2556); \"other\" = below the median",
+    "zero_supply": "ports_per_1000_households == 0",
+    "urban_class": "2020 Census DHC P2 urban share: urban-dominant >= 0.8, rural-dominant <= 0.2, mixed between"
+  },
+  "renter_median_threshold": 0.2556,
+  "missing_value_audit": {
+    "colorado_codes": 500,
+    "cohort_n": 418,
+    "not_in_cohort": 82,
+    "colorado_codes_missing_renter_share": 27,
+    "colorado_codes_missing_households_or_below_100": 68,
+    "colorado_codes_missing_ports_per_1000_hh": 27,
+    "cohort_missing_any_required_field": 0,
+    "cohort_zero_supply_is_verified_recode": 146,
+    "cohort_unclassified_urban": 0,
+    "note": "The 82 Colorado codes outside the cohort lack income/renter data or have < 100 households; they are mostly small and rural, so these results describe the cohort, not all 500 codes."
+  },
+  "correlations_cohort": {
+    "n": 418,
+    "pearson_r": 0.199,
+    "pearson_p": 4.0655046424595115e-05,
+    "spearman_rho": 0.345,
+    "spearman_p": 3.787264124833512e-13,
+    "pearson_r_excluding_top5pct_supply": 0.295,
+    "n_excluding_top5pct_supply": 397
+  },
+  "correlation_zip3_cluster_bootstrap": {
+    "method": "ZIP3-cluster bootstrap, 2000 resamples, seed 42",
+    "n_zip3_groups": 17,
+    "spearman_ci95": [
+      0.248,
+      0.448
+    ]
+  },
+  "group_comparison": [
+    {
+      "group": "renter_heavy",
+      "n_zctas": 209,
+      "households_total": 1611201,
+      "zero_supply_n": 45,
+      "zero_supply_share": 0.215,
+      "any_port_share": 0.785,
+      "median_ports_per_1000_hh": 2.74,
+      "mean_ports_per_1000_hh": 4.43,
+      "aggregate_ports_per_1000_hh": 3.962,
+      "median_renter_share": 0.348
+    },
+    {
+      "group": "other",
+      "n_zctas": 209,
+      "households_total": 753798,
+      "zero_supply_n": 101,
+      "zero_supply_share": 0.483,
+      "any_port_share": 0.517,
+      "median_ports_per_1000_hh": 0.265,
+      "mean_ports_per_1000_hh": 2.644,
+      "aggregate_ports_per_1000_hh": 1.966,
+      "median_renter_share": 0.151
+    }
+  ],
+  "urban_composition": {
+    "by_class": [
+      {
+        "urban_class": "mixed",
+        "n_zctas": 54,
+        "renter_heavy_n": 25,
+        "renter_heavy_share_of_class": 0.463,
+        "renter_heavy_zero_supply_share": 0.0,
+        "renter_heavy_median_ports_per_1000_hh": 4.073,
+        "other_n": 29,
+        "other_zero_supply_share": 0.379,
+        "other_median_ports_per_1000_hh": 0.589,
+        "spearman_within_class": 0.585
+      },
+      {
+        "urban_class": "rural_dominant",
+        "n_zctas": 202,
+        "renter_heavy_n": 65,
+        "renter_heavy_share_of_class": 0.322,
+        "renter_heavy_zero_supply_share": 0.6,
+        "renter_heavy_median_ports_per_1000_hh": 0.0,
+        "other_n": 137,
+        "other_zero_supply_share": 0.599,
+        "other_median_ports_per_1000_hh": 0.0,
+        "spearman_within_class": 0.07
+      },
+      {
+        "urban_class": "urban_dominant",
+        "n_zctas": 162,
+        "renter_heavy_n": 119,
+        "renter_heavy_share_of_class": 0.735,
+        "renter_heavy_zero_supply_share": 0.05,
+        "renter_heavy_median_ports_per_1000_hh": 2.986,
+        "other_n": 43,
+        "other_zero_supply_share": 0.186,
+        "other_median_ports_per_1000_hh": 0.933,
+        "spearman_within_class": 0.276
+      }
+    ],
+    "partial_spearman_controlling_urban_share": {
+      "control": "urban_share_2020",
+      "n": 418,
+      "partial_spearman": 0.209,
+      "spearman_renter_vs_control": 0.519,
+      "spearman_supply_vs_control": 0.341
+    },
+    "note": "Renter-heavy codes are over-represented among urban-dominant codes; the within-class rows and the partial correlation show how much of the raw association remains once urbanicity is held roughly fixed."
+  },
+  "sensitivity_households_ge_500": {
+    "households_floor": 500,
+    "n": 323,
+    "renter_median_threshold": 0.272,
+    "pearson_r": 0.199,
+    "pearson_p": 0.00032054253154401014,
+    "spearman_rho": 0.317,
+    "spearman_p": 5.963390446253254e-09,
+    "pearson_r_excluding_top5pct_supply": 0.257,
+    "n_excluding_top5pct_supply": 306,
+    "zero_supply_share_renter_heavy": 0.123,
+    "zero_supply_share_other": 0.304
+  },
+  "milestone2_restricted_statistic_for_comparison": {
+    "source_table": "data/processed/colorado_ev_zcta_clean.csv (1,161-code union, before the Colorado filter)",
+    "n_pairs": 283,
+    "pearson_r": 0.157,
+    "n_zero_supply_in_sample": 0,
+    "n_non_colorado_prefix": 1,
+    "non_colorado_codes": [
+      "84024"
+    ],
+    "colorado_prefix_only_n": 282,
+    "colorado_prefix_only_pearson_r": 0.119,
+    "why_restricted": "Codes with no AFDC station row have missing (not zero) ports in this table, so every observation has at least one public port. The statistic cannot speak to whether a renter-heavy area is more or less likely to have ANY public port."
+  },
+  "claims_not_made": [
+    "No causal claim: renter share does not cause, and charging supply does not respond to, anything here.",
+    "No claim about home-charging availability or access; it was not measured.",
+    "No claim about unmet public-charging demand or charger utilization; neither was measured.",
+    "Renter share and public supply are both correlated with urbanicity; any association is confounded and is reported by urban class below, not as a renter effect."
+  ]
+}
