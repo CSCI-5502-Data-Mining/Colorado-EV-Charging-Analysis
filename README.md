@@ -233,6 +233,24 @@ python -m http.server                          # then open http://localhost:8000
 
 Outputs go to `data/processed/site_selection/{boulder_county,denver_county}/`: `h3_screening_r9.csv` (every county cell, with eligibility, the three component scores, the final score, the rank, and its rank range across weight sets), `weight_sensitivity_r9.csv`, `h3_zcta_lookup_r9.csv`, `county_boundary_cells_r9.csv`, `zctas_intersecting_r9.csv`, `public_stations_r9.geojson` (stations inside the county and within 10 km of it), `study_area_boundary.geojson`, and `coverage_report_r9.md/.json`. The maps are `figures/17_site_selection_boulder_county_map.png` and `figures/18_site_selection_denver_county_map.png`. Large layers (cell and block GeoPackages) are written to `data/interim/` and not committed. Limitations are listed in [`docs/limitations.md`](docs/limitations.md) items 18-24; item 24 compares this rank with the Milestone 3 need ranking. The rank is a screening aid for further study: no ranked hexagon is a confirmed or buildable site, and road-network access, traffic or utilization evidence, and site feasibility are not yet included.
 
+### Road-network accessibility (Milestone 4)
+
+`src/site_selection_road_access.py` tests whether the screening rank holds up when access is measured along roads instead of in a straight line. It reads the committed county outputs above and does not modify them.
+
+- **Network:** OpenStreetMap drivable roads (osmnx, `network_type="drive"`) inside each county buffered by 15 km, so routes can leave the county and stations across the line count. The graph is cut to its largest strongly connected component, so one-way streets are respected and every node can reach a station. It is cached in `data/raw/geo/osm/` (gitignored), with its retrieval time recorded.
+- **Measures:** `nearest_network_km` is the shortest drivable distance from the hexagon centre to the nearest public station (frozen AFDC snapshot), including the straight-line legs from each point to its snapped road node. `nearest_drive_min` is free-flow drive time from OSM `maxspeed`, osmnx highway-type averages, or a 40 km/h fallback. No traffic is modelled.
+- **Re-rank:** only the access component changes. Demand, equity, eligibility, the 40/35/25 weights, the tie-break rule, and the priority groups are the committed values. The report compares each variant with the straight-line rank (Spearman, top-25 and top-10% overlap, rank change) and lists the municipalities of the top 100 hexagons.
+- **Settings:** the `road_access` block of `config/site_selection_study_areas.json`.
+
+```bash
+pip install -r requirements.txt                       # adds osmnx
+python src/site_selection_road_access.py              # both counties; first run downloads OSM (needs internet)
+python src/site_selection_road_access.py --area boulder_county --refresh-graph
+python -m pytest tests/test_road_access.py            # offline tests on synthetic graphs
+```
+
+Outputs per county: `road_access_r9.csv` (straight-line, road, and drive-time distances, nearest station IDs, snap distances, detour ratio, and the re-ranked access score, final score, rank, and priority group for both variants) and `road_access_report_r9.md/.json`.
+
 The full 418-ZCTA polygon join (`data/interim/site_selection/zcta_need_ranking_2020.gpkg`, ~15 MB) and resolution-10 outputs are regenerated locally and not committed. Phase 1 limitations are items 11-17 in [`docs/limitations.md`](docs/limitations.md). In short, hexagons are not buildable sites, distances are straight-line, 2020 block counts carry disclosure-avoidance noise, EV registrations are not utilization, and no grid-capacity data are used.
 
 ## Repository structure
