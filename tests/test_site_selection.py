@@ -985,6 +985,42 @@ class WebPageTests(unittest.TestCase):
         self.assertIn('Catchments overlap', js)
         self.assertIn('same geographic opportunity', js)
 
+    def test_scroll_targets_clear_the_sticky_header(self):
+        import re
+        css = (ROOT / 'site-selection' / 'site-selection.css').read_text()
+        styles = (ROOT / 'styles.css').read_text()
+        header_h = int(re.search(r'\.nav-wrap\s*\{[^}]*min-height:\s*(\d+)px', styles).group(1))
+        pad = int(re.search(r'html\s*\{\s*scroll-padding-top:\s*(\d+)px', css).group(1))
+        self.assertGreater(pad, header_h + 8)               # header height plus a visible gap
+        self.assertIn('position: sticky', re.search(r'\.site-header\s*\{[^}]*\}', styles).group(0))
+        # A per-element scroll-margin would stack on the page-level padding.
+        self.assertNotIn('scroll-margin-top', css)
+        html = (ROOT / 'site-selection.html').read_text()
+        self.assertIn('id="ss-panel" aria-live="polite" tabindex="-1"', html)   # focus target for the jump control
+        js = (ROOT / 'site-selection' / 'site-selection.js').read_text()
+        self.assertIn('Details ↓', js)
+        self.assertIn('data-action="back-to-map"', js)
+        # The jump and back controls exist only in the single-column (stacked) layout.
+        media = css.split('@media (max-width: 980px)')[1].split('@media')[0]
+        self.assertIn('.ss-jump', media)
+        self.assertRegex(css, r'\.ss-jump, \.ss-backmap \{ display: none;')
+
+    def test_station_markers_scale_with_zoom(self):
+        import re
+        js = (ROOT / 'site-selection' / 'site-selection.js').read_text()
+        self.assertIn('map.on("zoomend", restyleStations)', js)
+        body = js.split('function stationStyle')[1].split('function restyleStations')[0]
+        m = re.search(r'\(dc \? \[([\d., ]+)\] : \[([\d., ]+)\]\)\[k\]', body)
+        self.assertIsNotNone(m, 'radius tables not found in stationStyle')
+        for table in m.groups():                           # DC fast radii, then Level 2 radii (smallest zoom first)
+            radii = [float(x) for x in table.split(',')]
+            self.assertEqual(len(radii), 5)
+            self.assertEqual(radii, sorted(radii))         # never shrinks as the user zooms in
+            self.assertLess(radii[0], radii[-1] / 1.5)     # clearly smaller at county-wide zoom
+        # Every station stays on the map: sizing only, no clustering or hiding by zoom.
+        self.assertNotIn('MarkerCluster', js)
+        self.assertNotIn('removeLayer(m)', js)
+
 
 if __name__ == '__main__':
     unittest.main()

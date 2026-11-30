@@ -16,7 +16,15 @@
 .ss-stat b { display: block; font-size: 1.15rem; color: var(--text); }
 .ss-mapgrid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 1rem; }
 .ss-mapwrap { position: relative; }
-#ss-map { height: 640px; border: 1px solid var(--line); border-radius: 12px; background: #eef1f4; scroll-margin-top: 80px; }
+/* The sticky site header is 66-67 px tall. One scroll-padding on the page keeps every scroll target (map, details
+   panel, #ss-method, #ss-limits, scrollIntoView, nav anchors) clear of it; do not add per-element scroll-margin on top. */
+html { scroll-padding-top: 84px; }
+#ss-map { height: 640px; border: 1px solid var(--line); border-radius: 12px; background: #eef1f4; }
+.ss-panel:focus { outline: none; }
+.ss-jump, .ss-backmap { display: none; font: inherit; font-weight: 700; cursor: pointer; }
+.ss-jump { padding: .4rem .75rem; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--text); box-shadow: 0 1px 6px rgba(0,0,0,.25); }
+.ss-backmap { padding: .3rem .6rem; margin: 0 0 .5rem; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--text); }
+.ss-legend-note { margin: .25rem 0 .3rem; font-style: italic; color: var(--muted); }
 /* styles.css gives every table min-width: 860px and roomy padding; reset for this page's compact tables. */
 .ss-panel table, .ss-sens table, .ss-table { min-width: 0; }
 .ss-panel th, .ss-sens th, .ss-table th { background: transparent; font-size: inherit; }
@@ -37,7 +45,6 @@ body[data-status="loading"] .ss-loading { display: flex; }
 .ss-sensline { margin: .3rem 0; }
 .ss-sensbadge { display: inline-block; width: 1em; height: 1em; border: 1px solid rgba(0,0,0,.25); border-radius: 50%; vertical-align: -.15em; margin-right: .3em; }
 .ss-note { margin: .4rem 0; padding: .45rem .6rem; border-left: 3px solid #b45309; background: #fff7ed; border-radius: 6px; font-size: .86rem; }
-.ss-legend-note { margin: .25rem 0 .3rem; font-style: italic; color: var(--muted); }
 .ss-muted { color: var(--muted); }
 .ss-warn { color: #9a3412; }
 .ss-legend { background: rgba(255,255,255,.95); padding: .5rem .65rem; border-radius: 8px; box-shadow: 0 1px 6px rgba(0,0,0,.2); font-size: .8rem; line-height: 1.35; max-width: 230px; }
@@ -78,6 +85,9 @@ body[data-status="loading"] .ss-loading { display: flex; }
   .ss-mapgrid { grid-template-columns: 1fr; }
   #ss-map { height: 62vh; min-height: 380px; }
   .ss-panel { max-height: none; }
+  /* Single-column layout: the details panel sits below the map, so offer a jump there and back. */
+  #ss-map.ss-has-details .ss-jump { display: block; }
+  .ss-panel .ss-backmap { display: inline-block; }
 }
 @media (max-width: 600px) {
   .ss-field select, .ss-field input, .ss-search input { min-width: 0; width: 100%; }

@@ -91,6 +91,40 @@
   legend.onAdd = () => { const d = L.DomUtil.create("div", "ss-legend"); L.DomEvent.disableClickPropagation(d); return d; };
   legend.addTo(map);
 
+  // Narrow screens stack the details panel under the map. This control (shown by CSS only at that width, and only
+  // once something is selected) jumps to the panel; the panel has a matching "Back to map" button.
+  const jump = L.control({ position: "topright" });
+  jump.onAdd = () => {
+    const b = L.DomUtil.create("button", "ss-jump");
+    b.type = "button";
+    b.textContent = "Details ↓";
+    b.setAttribute("aria-label", "Jump to the details of the selected hexagon");
+    L.DomEvent.disableClickPropagation(b);
+    L.DomEvent.on(b, "click", () => goToPanel());
+    return b;
+  };
+  jump.addTo(map);
+  const markDetails = (on) => $("ss-map").classList.toggle("ss-has-details", on);
+  // scroll-padding-top on <html> (CSS) keeps both targets below the sticky header.
+  function goToPanel() { const p = $("ss-panel"); p.scrollIntoView({ behavior: "smooth", block: "start" }); p.focus({ preventScroll: true }); }
+  function goToMap() { $("ss-map").scrollIntoView({ behavior: "smooth", block: "start" }); }
+  const BACK_BTN = '<button type="button" class="ss-backmap" data-action="back-to-map">↑ Back to map</button>';
+
+  // Station markers shrink at county-wide zoom so they do not bury the small hexagons (a res-9 hexagon is ~350 m
+  // across) and grow back as the user zooms in. Sizing only; every station stays on the map and clickable.
+  let stationMarkers = [];
+  function stationStyle(z, dc, inside) {
+    const k = z <= 9 ? 0 : z === 10 ? 1 : z === 11 ? 2 : z === 12 ? 3 : 4;   // 0 = smallest
+    const radius = (dc ? [2.2, 2.8, 3.6, 4.6, 5.5] : [1.8, 2.3, 3, 3.6, 4])[k];
+    return { radius, weight: (inside ? 1 : 1.6) * (k <= 1 ? 0.6 : k === 2 ? 0.8 : 1), color: inside ? "#222" : "#555",
+             dashArray: inside || k <= 1 ? null : "2 2", fillOpacity: k <= 1 ? 0.85 : 0.95 };
+  }
+  function restyleStations() {
+    const z = map.getZoom();
+    stationMarkers.forEach(({ m, dc, inside }) => m.setStyle(stationStyle(z, dc, inside)));   // setStyle also applies radius
+  }
+  map.on("zoomend", restyleStations);
+
   function boundaryLatLng(h) { return h3.cellToBoundary(h); } // [[lat, lng], ...]
 
   function styleFor(r) {
@@ -192,11 +226,15 @@
       layers.cells.addLayer(p);
     });
     const s = d.stations;
-    s.id.forEach((id, i) => {
+    stationMarkers = [];
+    // DC fast stations are added last so they draw on top of Level 2 markers where they coincide.
+    const order = s.id.map((_, i) => i).sort((a, b) => ((s.dcfc[a] || 0) > 0) - ((s.dcfc[b] || 0) > 0) || a - b);
+    order.forEach((i) => {
+      const id = s.id[i];
       const dc = (s.dcfc[i] || 0) > 0;
-      const m = L.circleMarker([s.lat[i], s.lon[i]], { renderer, radius: dc ? 5.5 : 4,
-        color: s.inside[i] ? "#222" : "#555", weight: s.inside[i] ? 1 : 1.6, dashArray: s.inside[i] ? null : "2 2",
-        fillColor: dc ? "#d95f02" : "#1b9e77", fillOpacity: 0.95 });
+      const m = L.circleMarker([s.lat[i], s.lon[i]], { renderer, ...stationStyle(map.getZoom(), dc, s.inside[i]),
+        fillColor: dc ? "#d95f02" : "#1b9e77" });
+      stationMarkers.push({ m, dc, inside: s.inside[i] });
       m.bindPopup(`<b>${esc(s.name[i]) || "Public station"}</b><br>AFDC ID ${esc(id)} · ${esc(s.type[i])}<br>` +
         `Level 2 ports ${s.l2[i] == null ? "n/a" : s.l2[i]} · DC fast ports ${s.dcfc[i] == null ? "n/a" : s.dcfc[i]}<br>` +
         `${esc(s.network[i])}<br>${s.inside[i] ? "Inside the county" : `Outside the county (${fmt(s.km_out[i], 2)} km from the boundary)`}`);
@@ -260,7 +298,8 @@
     const reach = 2 * m.catchment_radius_m;   // two catchment circles overlap when centres are closer than this
     const overlapTop = state.topCentres.filter((c) => c.h3 !== r.h3 && distM(ll, c.ll) < reach).length;
     const zShare = r.zcta ? state.zctaCount.get(r.zcta) || 0 : 0;
-    $("ss-panel").innerHTML = `
+    markDetails(true);
+    $("ss-panel").innerHTML = `${BACK_BTN}
       <h2 class="ss-panel-title">Screening priority group <span class="ss-badge">${r.group} of ${RANK_COLORS.length}</span>
         <span class="ss-swatch" style="background:${RANK_COLORS[r.group - 1]}"></span></h2>
       <p class="ss-muted">${esc(m.county)} · H3 res ${m.h3_resolution} · <code>${esc(r.h3)}</code><br>
@@ -315,7 +354,8 @@
   function showIneligible(h, reason) {
     const m = state.data.meta;
     layers.catchment.clearLayers();
-    $("ss-panel").innerHTML = `<h2 class="ss-panel-title">Not ranked</h2>
+    markDetails(true);
+    $("ss-panel").innerHTML = `${BACK_BTN}<h2 class="ss-panel-title">Not ranked</h2>
       <p><code>${esc(h)}</code> (H3 res ${h3.getResolution(h)}${h3.getResolution(h) < m.h3_resolution ? ", merged block of res-9 cells" : ""})</p>
       <p>Excluded from the ${esc(m.county)} ranking: ${esc(REASONS[reason] || reason)}
       (rules: at least ${Math.round(100 * m.min_share_in_county)}% of the hexagon inside the county, water share at most
@@ -408,6 +448,7 @@
     url.searchParams.delete("cell");
     window.history.replaceState(null, "", url);
     layers.catchment.clearLayers();
+    markDetails(false);
     $("ss-panel").innerHTML = '<h2 class="ss-panel-title">Hexagon details</h2><p class="ss-muted">Click a hexagon or a table row.</p>';
     // A search or sort from the previous county would hide or reorder the new county's rows.
     $("ss-search").value = "";
@@ -429,6 +470,7 @@
     renderTable();
   }));
   const pick = (e) => { const tr = e.target.closest("tr[data-h3]"); if (tr) selectCell(tr.dataset.h3, { zoom: true, scroll: true }); };
+  $("ss-panel").addEventListener("click", (e) => { if (e.target.closest('[data-action="back-to-map"]')) goToMap(); });
   $("ss-tbody").addEventListener("click", pick);
   $("ss-tbody").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(e); } });
 
