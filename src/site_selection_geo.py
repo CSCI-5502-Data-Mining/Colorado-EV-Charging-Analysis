@@ -712,44 +712,69 @@ def block_nesting_check(blocks: gpd.GeoDataFrame, zctas: gpd.GeoDataFrame, area_
 
 
 # --------------------------------------------------------------------------
-# Study areas (municipal / urban extensions of the pilot)
+# County study areas (official TIGER/Line 2020 county polygons)
 # --------------------------------------------------------------------------
 STUDY_CONFIG_PATH = ROOT / 'config' / 'site_selection_study_areas.json'
-STUDY_METHODS = ('municipality', 'anchor_hull')
 COMPARISON_ROLES = ('rural_comparison', 'special_use_qa')
 
 
 def load_study_config(path=STUDY_CONFIG_PATH) -> dict:
+    """Validate the county study-area + screening configuration."""
+    from site_selection_rank import validate_weights
     cfg = json.loads(Path(path).read_text())
+    seen = set()
     for name, spec in cfg['study_areas'].items():
         if not re.fullmatch(r'[a-z][a-z0-9_]*', name):
             raise ValueError(f'Study-area key {name!r} must be lower_snake_case')
-        if spec['method'] not in STUDY_METHODS:
-            raise ValueError(f'{name}: method must be one of {STUDY_METHODS}')
-        if spec['method'] == 'municipality' and not spec.get('municipality'):
-            raise ValueError(f'{name}: municipality method needs a municipality name')
-        for k in ('place_fips', 'clip_place_fips'):
-            if spec.get(k) is not None and not re.fullmatch(r'\d{5}', str(spec[k])):
-                raise ValueError(f'{name}: {k} must be a five-digit place code string')
-        if spec['method'] == 'anchor_hull':
-            anchors = spec.get('anchor_zctas') or []
-            if len(anchors) < 2 or not all(isinstance(a, str) and re.fullmatch(r'\d{5}', a) for a in anchors):
-                raise ValueError(f'{name}: anchor_hull needs two or more five-digit anchor ZCTA strings')
+        geoid = spec.get('county_geoid')
+        if not isinstance(geoid, str) or not re.fullmatch(r'\d{5}', geoid):
+            raise ValueError(f'{name}: county_geoid must be a five-digit state+county FIPS string')
+        if geoid in seen:
+            raise ValueError(f'{name}: county {geoid} configured twice')
+        seen.add(geoid)
+        if not re.fullmatch(r'[a-z][a-z0-9-]*', spec.get('web_slug', '')):
+            raise ValueError(f'{name}: web_slug must be lower-case letters, digits, or hyphens')
     for code, role in cfg.get('comparison_zctas', {}).items():
         if not re.fullmatch(r'\d{5}', code) or role not in COMPARISON_ROLES:
             raise ValueError(f'comparison ZCTA {code!r}: role must be one of {COMPARISON_ROLES}')
+    sc = cfg['screening']
+    validate_weights(sc['weights'])
+    for w in sc['sensitivity_weights'].values():
+        validate_weights(w)
+    if not (sc['catchment_radius_m'] > 0 and sc['min_catchment_occupied_units'] >= 0
+            and 0 <= sc['max_water_share'] <= 1 and 0 <= sc.get('min_share_in_county', 0) <= 1):
+        raise ValueError('screening radius, demand floor, or water share out of range')
     return cfg
+
+
+def load_county(path, geoid: str):
+    """One official TIGER/Line county polygon by GEOID, validated, never simplified.
+
+    Holes (enclaves of other counties) and disconnected parts are kept as
+    published. Returns a one-row GeoDataFrame in the source CRS (EPSG:4269).
+    """
+    if not re.fullmatch(r'\d{5}', str(geoid)):
+        raise ValueError(f'County GEOID {geoid!r} must be five digits')
+    raw = gpd.read_file(path, where=f"GEOID = '{geoid}'", engine='pyogrio',
+                        columns=['GEOID', 'STATEFP', 'COUNTYFP', 'NAME', 'NAMELSAD', 'ALAND', 'AWATER'])
+    require_crs(raw, 'county boundaries')
+    if len(raw) != 1:
+        raise ValueError(f'County {geoid} matched {len(raw)} TIGER/Line features (expected 1)')
+    out, repaired = repair_geometries(raw.rename(columns=str.lower).set_geometry(raw.geometry.name), 'geoid')
+    if repaired:
+        raise ValueError(f'Official county {geoid} geometry is invalid; refusing to alter it')
+    return out
 
 
 def load_municipalities(path, name_col='first_city', code_col='city'):
     """DOLA municipal polygons -> municipality, place_fips, geometry (repaired).
 
-    The DOLA service encodes some enclaves as nested shells (invalid OGC
-    geometry), e.g. Glendale and Holly Hills inside Denver. shapely.make_valid
-    treats a nested shell as a hole, which excludes those enclaves (matching
-    the TIGER 2020 place); buffer(0) would wrongly absorb them into the city.
-    Selection is by five-digit place code because DOLA names are not unique
-    (e.g. two 'Hudson' features).
+    Context only (municipality name of each cell centre); county polygons
+    define the study areas. The DOLA service encodes some enclaves as nested
+    shells (invalid OGC geometry), e.g. Glendale and Holly Hills inside Denver.
+    shapely.make_valid treats a nested shell as a hole, which excludes those
+    enclaves (matching the TIGER 2020 place); buffer(0) would wrongly absorb
+    them. Names are not unique (two 'Hudson' features), so place codes key it.
     """
     raw = gpd.read_file(path, engine='pyogrio')
     require_crs(raw, 'municipal boundaries')
@@ -770,32 +795,24 @@ def duplicate_municipal_names(munis: gpd.GeoDataFrame) -> dict:
     return {n: sorted(g['place_fips']) for n, g in d.groupby('municipality')}
 
 
-def municipal_study_area(munis: gpd.GeoDataFrame, name: str, place_fips: str = None):
-    """Boundary for one municipality, selected by place FIPS (name is cross-checked)."""
-    if place_fips is not None:
-        sel = munis[munis['place_fips'] == str(place_fips).zfill(5)]
-        if len(sel) == 1 and sel['municipality'].iloc[0].casefold() != name.casefold():
-            raise ValueError(f'Place {place_fips} is {sel["municipality"].iloc[0]!r}, not {name!r}')
-    else:
-        sel = munis[munis['municipality'].str.casefold() == name.casefold()]
-    if len(sel) != 1:
-        raise ValueError(f'Municipality {name!r} ({place_fips}) matched {len(sel)} boundaries (expected 1)')
-    return sel.geometry.iloc[0]
+def county_block_alignment(county_geom, blocks: gpd.GeoDataFrame, area_crs) -> dict:
+    """Compare the county polygon with the union of its 2020 blocks (same vintage)."""
+    c = gpd.GeoSeries([county_geom], crs=blocks.crs).to_crs(area_crs).iloc[0]
+    u = shapely.union_all(blocks.to_crs(area_crs).geometry.values)
+    return {'blocks': int(len(blocks)), 'county_km2': round(c.area / 1e6, 4),
+            'block_union_km2': round(u.area / 1e6, 4),
+            'symmetric_difference_km2': round(c.symmetric_difference(u).area / 1e6, 6)}
 
 
-def anchor_hull_study_area(zctas: gpd.GeoDataFrame, anchors, area_crs, clip_geom=None, clip_crs=None):
-    """Convex hull of the anchor ZCTA polygons (one connected extent), optionally clipped.
-
-    Returned in area_crs. Raises if an anchor has no 2020 ZCTA boundary.
-    """
-    sel = select_zctas(zctas, anchors).to_crs(area_crs)
-    hull = shapely.union_all(sel.geometry.values).convex_hull
-    if clip_geom is not None:
-        clip = gpd.GeoSeries([clip_geom], crs=clip_crs).to_crs(area_crs).iloc[0]
-        hull = _polygonal_part(hull.intersection(clip))
-    if hull.is_empty:
-        raise ValueError('Study area is empty after clipping')
-    return hull
+def water_share(cells: gpd.GeoDataFrame, water_blocks: gpd.GeoDataFrame, area_crs) -> pd.Series:
+    """Share of each cell's area covered by water-only 2020 blocks (ALAND = 0)."""
+    c = cells[['h3_index', 'geometry']].to_crs(area_crs)
+    if water_blocks.empty:
+        return pd.Series(0.0, index=cells.index)
+    w = gpd.GeoDataFrame(geometry=[shapely.union_all(water_blocks.to_crs(area_crs).geometry.values)], crs=area_crs)
+    ov = gpd.overlay(c, w, how='intersection', keep_geom_type=True)
+    wa = ov.assign(a=ov.area).groupby('h3_index')['a'].sum()
+    return (c['h3_index'].map(wa).fillna(0.0) / c.area).clip(0, 1).set_axis(cells.index)
 
 
 def polygon_intersections(area_geom, layer: gpd.GeoDataFrame, key: str, area_crs) -> pd.DataFrame:

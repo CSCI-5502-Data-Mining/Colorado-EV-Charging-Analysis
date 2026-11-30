@@ -69,6 +69,11 @@ TIGER_FILES = {
         'file': 'tl_2020_08_tabblock20.zip',
         'description': 'TIGER/Line 2020 tabulation blocks, Colorado (with POP20/HOUSING20)',
     },
+    'tiger_county_2020': {
+        'url': 'https://www2.census.gov/geo/tiger/TIGER2020/COUNTY/tl_2020_us_county.zip',
+        'file': 'tl_2020_us_county.zip',
+        'description': 'TIGER/Line 2020 counties, national (official county study-area boundaries)',
+    },
     'tiger_place_co_2020': {
         'url': 'https://www2.census.gov/geo/tiger/TIGER2020/PLACE/tl_2020_08_place.zip',
         'file': 'tl_2020_08_place.zip',

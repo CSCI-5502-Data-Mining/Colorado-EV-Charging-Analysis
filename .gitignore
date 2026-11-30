@@ -49,5 +49,6 @@ data/interim/
 data/processed/site_selection/*_r10.*
 !figures/16_site_selection_pilot_map.png
 data/processed/site_selection/*/*_r10.*
-!figures/17_site_selection_boulder_map.png
-!figures/18_site_selection_denver_map.png
+site-selection/data/*_r10.json
+!figures/17_site_selection_boulder_county_map.png
+!figures/18_site_selection_denver_county_map.png

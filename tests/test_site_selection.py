@@ -537,16 +537,16 @@ class PilotOutputTests(unittest.TestCase):
         self.assertEqual(self.report['census_blocks']['nesting_check_selected_zctas']['blocks_below_99pct_inside'], 0)
 
 
-if __name__ == '__main__':
-    unittest.main()
-
-
 # --------------------------------------------------------------------------
-# Study-area extension (Boulder / Denver)
+# County study areas + Preliminary H3 Screening Rank
 # --------------------------------------------------------------------------
 import tempfile  # noqa: E402
 
 from shapely.geometry import MultiPolygon  # noqa: E402
+
+import site_selection_rank as sr  # noqa: E402
+
+COUNTY_ZIP = sg.RAW_GEO / 'tl_2020_us_county.zip'
 
 
 def write_munis(features):
@@ -558,187 +558,381 @@ def write_munis(features):
     return p
 
 
-class StudyAreaConfigTests(unittest.TestCase):
+def screening_cfg(**kw):
+    base = sg.load_study_config()['screening']
+    return {**base, **kw}
+
+
+def synthetic_cells(n=6, **cols):
+    df = pd.DataFrame({'h3_index': [f'89268cc2{i:03d}ffff'[:15] for i in range(n)],
+                       'catchment_occupied_units': np.linspace(150, 900, n), 'nearest_any_km': np.linspace(0.2, 3, n),
+                       'water_share': 0.0, 'share_in_county': 1.0, 'median_income': np.linspace(120000, 50000, n),
+                       'renter_share': np.linspace(0.1, 0.7, n), 'renter_cost_burden_share': np.linspace(0.3, 0.6, n)})
+    for k, v in cols.items():
+        df[k] = v
+    return df
+
+
+class StudyConfigTests(unittest.TestCase):
     def test_repo_config_is_valid(self):
         cfg = sg.load_study_config()
-        self.assertEqual(set(cfg['study_areas']), {'boulder', 'denver'})
+        self.assertEqual({k: v['county_geoid'] for k, v in cfg['study_areas'].items()},
+                         {'boulder_county': '08013', 'denver_county': '08031'})
         self.assertEqual(cfg['comparison_zctas'], {'80835': 'rural_comparison', '80840': 'special_use_qa'})
-        self.assertEqual(cfg['study_areas']['denver']['anchor_zctas'], ['80236', '80220', '80231', '80235'])
+        self.assertEqual(cfg['screening']['weights'], {'demand': 0.40, 'access': 0.35, 'equity': 0.25})
+        self.assertIn('TIGER/Line 2020', cfg['county_boundaries']['vintage'])
 
-    def test_invalid_specs_rejected(self):
+    def test_invalid_configs_rejected(self):
         base = json.loads(sg.STUDY_CONFIG_PATH.read_text())
-        bad_specs = [{'method': 'buffer'}, {'method': 'municipality'},
-                     {'method': 'anchor_hull', 'anchor_zctas': ['80236']},
-                     {'method': 'anchor_hull', 'anchor_zctas': ['80236', 80220]},
-                     {'method': 'municipality', 'municipality': 'Boulder', 'place_fips': '7850'}]
-        for spec in bad_specs:
-            cfg = {**base, 'study_areas': {'x': {'label': 'x', **spec}}}
+        bad = [{'study_areas': {'x': {'label': 'x', 'county_geoid': '8013', 'web_slug': 'x'}}},
+               {'study_areas': {'a': {'label': 'a', 'county_geoid': '08013', 'web_slug': 'a'},
+                                'b': {'label': 'b', 'county_geoid': '08013', 'web_slug': 'b'}}},
+               {'study_areas': {'x': {'label': 'x', 'county_geoid': '08013', 'web_slug': 'Bad Slug'}}},
+               {'comparison_zctas': {'80835': 'candidate'}},
+               {'screening': {**base['screening'], 'weights': {'demand': 0.5, 'access': 0.35, 'equity': 0.25}}},
+               {'screening': {**base['screening'], 'weights': {'demand': 0.65, 'access': 0.35}}},
+               {'screening': {**base['screening'], 'max_water_share': 1.5}}]
+        for patch in bad:
             with tempfile.TemporaryDirectory() as d:
-                p = Path(d) / 'c.json'
-                p.write_text(json.dumps(cfg))
-                with self.assertRaises(ValueError, msg=str(spec)):
-                    sg.load_study_config(p)
-        cfg = {**base, 'comparison_zctas': {'80835': 'candidate'}}
-        with tempfile.TemporaryDirectory() as d:
-            p = Path(d) / 'c.json'
-            p.write_text(json.dumps(cfg))
-            with self.assertRaisesRegex(ValueError, 'role'):
-                sg.load_study_config(p)
+                q = Path(d) / 'c.json'
+                q.write_text(json.dumps({**base, **patch}))
+                with self.assertRaises(ValueError, msg=str(patch)[:80]):
+                    sg.load_study_config(q)
 
 
-class MunicipalBoundaryTests(unittest.TestCase):
+class MunicipalContextTests(unittest.TestCase):
     def test_nested_shell_enclave_is_excluded_not_absorbed(self):
-        city = box(-105.0, 40.0, -104.9, 40.1)
-        enclave = box(-104.97, 40.03, -104.93, 40.07)
+        city, enclave = box(-105.0, 40.0, -104.9, 40.1), box(-104.97, 40.03, -104.93, 40.07)
         nested = MultiPolygon([city, enclave])            # DOLA-style nested shells
         self.assertFalse(nested.is_valid)
         munis, repaired = sg.load_municipalities(write_munis([('20000', 'Denver', nested)]))
         self.assertEqual(repaired, ['20000'])
         g = munis.geometry.iloc[0]
         self.assertTrue(g.is_valid)
-        self.assertFalse(g.contains(Point(-104.95, 40.05)))   # enclave stays outside the city
+        self.assertFalse(g.contains(Point(-104.95, 40.05)))
         self.assertTrue(g.contains(Point(-104.99, 40.01)))
-        area = gpd.GeoSeries([g], crs=4326).to_crs(5070).area.iloc[0]
-        expect = gpd.GeoSeries([city.difference(enclave)], crs=4326).to_crs(5070).area.iloc[0]
-        self.assertAlmostEqual(area / expect, 1.0, places=6)
 
-    def test_selection_by_place_code_and_name_checks(self):
-        p = write_munis([('03782', 'Hudson', box(-104.7, 40.0, -104.69, 40.01)),
-                         ('37820', 'Hudson', box(-104.66, 40.0, -104.6, 40.05)),
-                         ('07850', 'Boulder', box(-105.3, 40.0, -105.2, 40.1))])
-        munis, _ = sg.load_municipalities(p)
+    def test_duplicate_names_reported_and_codes_must_be_unique(self):
+        munis, _ = sg.load_municipalities(write_munis([('03782', 'Hudson', box(-104.7, 40.0, -104.69, 40.01)),
+                                                       ('37820', 'Hudson', box(-104.66, 40.0, -104.6, 40.05))]))
         self.assertEqual(sg.duplicate_municipal_names(munis), {'Hudson': ['03782', '37820']})
-        with self.assertRaisesRegex(ValueError, 'matched 2'):
-            sg.municipal_study_area(munis, 'Hudson')
-        self.assertTrue(sg.municipal_study_area(munis, 'Hudson', '37820').equals(box(-104.66, 40.0, -104.6, 40.05)))
-        with self.assertRaisesRegex(ValueError, 'not'):
-            sg.municipal_study_area(munis, 'Denver', '07850')
-        with self.assertRaisesRegex(ValueError, 'matched 0'):
-            sg.municipal_study_area(munis, 'Boulder', '99999')
-
-    def test_duplicate_place_codes_raise(self):
-        p = write_munis([('07850', 'Boulder', box(0, 0, 1, 1)), ('07850', 'Boulder', box(2, 0, 3, 1))])
         with self.assertRaisesRegex(ValueError, 'Duplicate municipal place codes'):
-            sg.load_municipalities(p)
+            sg.load_municipalities(write_munis([('07850', 'Boulder', box(0, 0, 1, 1)),
+                                                ('07850', 'Boulder', box(2, 0, 3, 1))]))
 
     def test_municipal_composition_sums_to_one_with_unincorporated(self):
         z = squares()
-        city = gpd.GeoDataFrame({'municipality': ['Town']},
-                                geometry=[box(X0, Y0, X0 + 4500, Y0 + 3000)], crs=26913)  # all of A, half of B
-        comp = sg.municipal_composition(z, 'zcta', city, 'EPSG:5070')
-        tot = comp.groupby('zcta')['share'].sum()
-        self.assertTrue(np.allclose(tot.to_numpy(), 1.0, atol=1e-6))
+        town = gpd.GeoDataFrame({'municipality': ['Town']}, geometry=[box(X0, Y0, X0 + 4500, Y0 + 3000)], crs=26913)
+        comp = sg.municipal_composition(z, 'zcta', town, 'EPSG:5070')
+        self.assertTrue(np.allclose(comp.groupby('zcta')['share'].sum().to_numpy(), 1.0, atol=1e-6))
         b = comp[comp['zcta'] == '80002'].set_index('municipality')['share']
         self.assertAlmostEqual(b['Town'], 0.5, places=3)
-        self.assertAlmostEqual(b['unincorporated'], 0.5, places=3)
-        self.assertEqual(list(comp.loc[comp['zcta'] == '80003', 'municipality']), ['unincorporated'])
 
 
-class AnchorHullTests(unittest.TestCase):
+class CountyGeometryTests(unittest.TestCase):
+    """Synthetic counties: A (with a hole and a detached part) and its neighbour B."""
+
     def setUp(self):
-        # A and C are separated by B; anchors A and C must still yield one connected extent.
-        self.z = squares()
+        a_main = box(X0, Y0, X0 + 6000, Y0 + 6000).difference(box(X0 + 2000, Y0 + 2000, X0 + 4000, Y0 + 4000))
+        a = MultiPolygon([a_main, box(X0 + 8000, Y0, X0 + 9000, Y0 + 1000)])
+        b = box(X0 + 6000, Y0 + 1500, X0 + 12000, Y0 + 6000)
+        self.a4 = gpd.GeoSeries([a], crs=26913).to_crs(4326).iloc[0]
+        self.b4 = gpd.GeoSeries([b], crs=26913).to_crs(4326).iloc[0]
+        self.hole4 = gpd.GeoSeries([box(X0 + 2000, Y0 + 2000, X0 + 4000, Y0 + 4000)], crs=26913).to_crs(4326).iloc[0]
 
-    def test_hull_is_connected_and_contains_anchors(self):
-        hull = sg.anchor_hull_study_area(self.z, ['80001', '80003'], 'EPSG:5070')
-        self.assertEqual(hull.geom_type, 'Polygon')
-        za = self.z.to_crs(5070).set_index('zcta').geometry
-        for code in ('80001', '80002', '80003'):
-            self.assertAlmostEqual(za[code].intersection(hull).area / za[code].area, 1.0, places=6)
-
-    def test_clip_and_missing_anchor(self):
-        clip = gpd.GeoSeries([box(X0, Y0, X0 + 6000, Y0 + 3000)], crs=26913).to_crs(4326).iloc[0]
-        hull = sg.anchor_hull_study_area(self.z, ['80001', '80003'], 'EPSG:5070', clip, 'EPSG:4326')
-        self.assertAlmostEqual(hull.area / 18e6, 1.0, delta=0.002)
-        with self.assertRaisesRegex(ValueError, '80999'):
-            sg.anchor_hull_study_area(self.z, ['80001', '80999'], 'EPSG:5070')
-
-    def test_intersections_report_shares(self):
-        area = gpd.GeoSeries([box(X0 + 1500, Y0, X0 + 4500, Y0 + 3000)], crs=26913).to_crs(5070).iloc[0]
-        zi = sg.polygon_intersections(area, self.z, 'zcta', 'EPSG:5070').set_index('zcta')
-        self.assertEqual(sorted(zi.index), ['80001', '80002'])
-        self.assertAlmostEqual(zi.loc['80001', 'share_of_feature'], 0.5, places=3)
-        # The test boxes reach EPSG:5070 by different routes (UTM vs NAD83), so edges differ by ~mm.
-        self.assertAlmostEqual(zi['share_of_study_area'].sum(), 1.0, places=4)
-
-    def test_area_cells_and_lookup_without_source_zcta(self):
-        area = sg.anchor_hull_study_area(self.z, ['80001', '80002'], 'EPSG:5070')
-        a4 = gpd.GeoSeries([area], crs=5070).to_crs(4326).iloc[0]
-        cells = sg.build_area_cells(a4, 'test', 9)
+    def test_holes_and_parts_preserved_and_cells_respect_them(self):
+        self.assertEqual(self.a4.geom_type, 'MultiPolygon')
+        self.assertEqual(sum(len(p.interiors) for p in self.a4.geoms), 1)
+        cells = sg.build_area_cells(self.a4, 'a', 9)
         self.assertFalse(cells['h3_index'].duplicated().any())
-        self.assertTrue(all(a4.covers(Point(x, y)) for x, y in zip(cells['center_lon'], cells['center_lat'])))
-        lk = sg.build_cell_zcta_lookup(cells, self.z, source_col=None)
-        self.assertNotIn('source_zcta', lk.columns)
-        self.assertTrue((lk.groupby('h3_index')['center_in_zcta'].sum() == 1).all())
-        s = sg.summarize_lookup(lk, flag_col='center_in_zcta', share_name='share_in_center_zcta')
-        self.assertTrue(s['share_in_center_zcta'].between(0, 1 + 1e-6).all())
-        self.assertFalse({c.lower() for c in cells.columns} & set(sg.FORBIDDEN_CELL_COLUMNS))
+        pts = [Point(x, y) for x, y in zip(cells['center_lon'], cells['center_lat'])]
+        self.assertTrue(all(self.a4.covers(p) for p in pts))
+        self.assertFalse(any(self.hole4.contains(p) for p in pts))
+        detached = gpd.GeoSeries([box(X0 + 8000, Y0, X0 + 9000, Y0 + 1000)], crs=26913).to_crs(4326).iloc[0]
+        self.assertTrue(any(detached.contains(p) for p in pts))
 
-    def test_neighbouring_stations_counted_for_study_area(self):
-        area = gpd.GeoDataFrame({'study_area': ['t']}, geometry=[box(X0, Y0, X0 + 3000, Y0 + 3000)], crs=26913)
-        st = stations_at([(X0 + 1500, Y0 + 1500), (X0 + 3800, Y0 + 1500)], ['1', '2'], zctas=self.z)
-        p = sg.station_proximity(area, st, [1000], 'EPSG:26913', id_col='study_area').iloc[0]
-        self.assertEqual((p['stations_inside_polygon'], p['stations_outside_within_1km']), (1, 1))
+    def test_adjacent_counties_never_share_a_cell(self):
+        ca, cb = sg.build_area_cells(self.a4, 'a', 9), sg.build_area_cells(self.b4, 'b', 9)
+        self.assertEqual(set(ca['h3_index']) & set(cb['h3_index']), set())
+        touching = set(sg.h3_cells_for_polygon(self.a4, 9, 'overlap'))
+        self.assertTrue(touching & set(cb['h3_index']))   # edge cells exist but belong to B
+
+    def test_boundary_cell_accounting_closes(self):
+        import site_selection_study_areas as ssa
+        cells = sg.build_area_cells(self.a4, 'a', 9)
+        bc = ssa.boundary_cells(self.a4, cells, 9, 'EPSG:5070')
+        self.assertTrue(set(bc['role']) <= {'county_cell_partly_outside', 'neighbour_cell_partly_inside'})
+        self.assertTrue(bc['share_in_county'].between(0, 1, inclusive='neither').all())
+        cov = sg.zcta_cell_coverage(self.a4, cells.geometry)
+        nb = bc.loc[bc['role'] == 'neighbour_cell_partly_inside', 'area_inside_county_m2'].sum() / 1e6
+        self.assertAlmostEqual(cov['zcta_area_not_covered_km2'], nb, delta=0.002)
+
+    def test_water_share(self):
+        cells = sg.build_area_cells(self.a4, 'a', 9)
+        water = gpd.GeoDataFrame(geometry=[box(X0, Y0, X0 + 6000, Y0 + 6000)], crs=26913)
+        w = sg.water_share(cells, water, 'EPSG:5070')
+        self.assertTrue(w.between(0, 1).all())
+        self.assertGreater((w > 0.99).sum(), 10)
+        self.assertTrue((sg.water_share(cells, water.iloc[0:0], 'EPSG:5070') == 0).all())
 
 
-STUDY_OUT = {a: OUT / a for a in ('boulder', 'denver')}
+@unittest.skipUnless(COUNTY_ZIP.exists(), 'TIGER/Line 2020 county file not downloaded')
+class OfficialCountyTests(unittest.TestCase):
+    def test_boulder_and_denver_counties(self):
+        b = sg.load_county(COUNTY_ZIP, '08013')
+        d = sg.load_county(COUNTY_ZIP, '08031')
+        self.assertEqual((b['namelsad'].iloc[0], d['namelsad'].iloc[0]), ('Boulder County', 'Denver County'))
+        self.assertEqual(b.crs.to_epsg(), 4269)
+        for g, (aland, awater) in ((b, (1881324131, 36486613)), (d, (396463432, 4275563))):
+            area = gpd.GeoSeries([g.geometry.iloc[0]], crs=g.crs).to_crs(5070).area.iloc[0]
+            self.assertAlmostEqual(area / (aland + awater), 1.0, delta=0.002)
+        dg = d.geometry.iloc[0]
+        self.assertEqual(sum(len(p.interiors) for p in dg.geoms), 10)   # Glendale, Holly Hills, ... kept as holes
+        with self.assertRaisesRegex(ValueError, 'matched 0'):
+            sg.load_county(COUNTY_ZIP, '08999')
+        with self.assertRaisesRegex(ValueError, 'five digits'):
+            sg.load_county(COUNTY_ZIP, '8013')
 
 
-@unittest.skipUnless(all((p / 'coverage_report_r9.json').exists() for p in STUDY_OUT.values()),
-                     'study-area outputs not generated')
-class StudyAreaOutputTests(unittest.TestCase):
+class CatchmentTests(unittest.TestCase):
+    def test_radius_sum_counts_blocks_whole_and_once(self):
+        cells = np.array([[0.0, 0.0], [500.0, 0.0]])
+        blocks = np.array([[0.0, 100.0], [700.0, 0.0], [1500.0, 0.0], [-799.0, 0.0]])
+        units = np.array([10.0, 20.0, 40.0, 5.0])
+        u, n, idx = sr.catchment_sums(cells, blocks, units, 800)
+        # cell 0 reaches blocks at 100, 700, 799 m (10 + 20 + 5); cell 1 reaches 510 and 200 m (10 + 20).
+        self.assertEqual(u.tolist(), [35.0, 30.0])
+        self.assertEqual(n.tolist(), [3, 2])
+        uni = sr.union_units(idx, units)
+        self.assertEqual(uni['occupied_units'], 35)     # shared blocks counted once, not 35 + 30
+        self.assertEqual(uni['sum_of_cell_catchments_not_a_total'], 65)
+        self.assertEqual(sr.union_units(idx, units, mask=[False, True])['occupied_units'], 30)
+
+    def test_blocks_outside_county_count_toward_catchment(self):
+        # The second block lies past the county line but within 800 m: it is nearby demand.
+        u, _, _ = sr.catchment_sums(np.array([[0.0, 0.0]]), np.array([[0.0, 300.0], [0.0, 700.0]]),
+                                    np.array([100.0, 50.0]), 800)
+        self.assertEqual(u[0], 150.0)
+
+    def test_empty_blocks(self):
+        u, n, idx = sr.catchment_sums(np.array([[0.0, 0.0]]), np.empty((0, 2)), np.empty(0), 800)
+        self.assertEqual((u[0], n[0]), (0.0, 0))
+
+
+class ScreeningRankTests(unittest.TestCase):
+    def test_pct_rank_rule(self):
+        self.assertEqual(sr.pct_rank(pd.Series([3, 1, 2])).tolist(), [1.0, 0.0, 0.5])
+        self.assertEqual(sr.pct_rank(pd.Series([5, 5, 5])).tolist(), [0.5, 0.5, 0.5])
+        out = sr.pct_rank(pd.Series([1, np.nan, 3]))
+        self.assertTrue(np.isnan(out[1]))
+        self.assertEqual((out[0], out[2]), (0.0, 1.0))
+
+    def test_eligibility_rules_and_order(self):
+        df = synthetic_cells(5, catchment_occupied_units=[50, 500, 500, 500, 99.9],
+                             water_share=[0.0, 0.9, 0.0, 0.0, 0.0], share_in_county=[1, 1, 0.3, 1, 1])
+        elig, reason = sr.eligibility(df, 100, 0.5, 0.5)
+        self.assertEqual(elig.tolist(), [False, False, False, True, False])
+        self.assertEqual(reason.tolist()[:3] + [reason.tolist()[4]],
+                         ['low_residential_catchment', 'mostly_water', 'mostly_outside_county',
+                          'low_residential_catchment'])
+
+    def test_remote_low_demand_cell_cannot_rank(self):
+        df = synthetic_cells(6)
+        remote = df.iloc[[0]].assign(h3_index='8926aa4d2ffffff', catchment_occupied_units=12, nearest_any_km=25.0,
+                                     median_income=30000, renter_share=0.9)
+        out = sr.screen(pd.concat([df, remote], ignore_index=True), screening_cfg())
+        row = out[out['h3_index'] == '8926aa4d2ffffff'].iloc[0]
+        self.assertFalse(row['eligible'])
+        self.assertTrue(pd.isna(row['screening_rank']))
+        self.assertEqual(int(out['n_ranked'].iloc[0]), 6)
+
+    def test_ranks_contiguous_and_denominator_is_eligible_only(self):
+        df = synthetic_cells(8, catchment_occupied_units=[10, 150, 300, 450, 600, 750, 20, 900])
+        out = sr.screen(df, screening_cfg())
+        r = out.loc[out['eligible'], 'screening_rank'].astype(int)
+        self.assertEqual(sorted(r), list(range(1, 7)))
+        self.assertTrue(out.loc[~out['eligible'], 'screening_rank'].isna().all())
+        e = out[out['eligible']]
+        self.assertEqual((e['demand_score'].min(), e['demand_score'].max()), (0.0, 1.0))
+        expect = 0.40 * e['demand_score'] + 0.35 * e['access_score'] + 0.25 * e['equity_score']
+        self.assertTrue(np.allclose(e['screening_score'], expect))
+        self.assertTrue((e.sort_values('screening_rank')['screening_score'].diff().dropna() <= 1e-12).all())
+
+    def test_rank_is_independent_per_county(self):
+        a = synthetic_cells(6)
+        b = synthetic_cells(6).assign(h3_index=lambda d: d['h3_index'].str.replace('cc2', 'aa4'),
+                                      catchment_occupied_units=lambda d: d['catchment_occupied_units'] * 10)
+        ra = sr.screen(a, screening_cfg())
+        rb = sr.screen(b, screening_cfg())
+        both = sr.screen(pd.concat([a, b], ignore_index=True), screening_cfg())
+        self.assertEqual(ra['screening_rank'].tolist(), rb['screening_rank'].tolist())   # scale-free percentiles
+        self.assertNotEqual(sorted(both['screening_rank'].astype(int)), sorted(ra['screening_rank'].astype(int)))
+        self.assertEqual(ra['screening_rank'].max(), 6)
+
+    def test_deterministic_with_tie_break(self):
+        df = synthetic_cells(4, catchment_occupied_units=500, nearest_any_km=1.0, median_income=70000,
+                             renter_share=0.4, renter_cost_burden_share=0.5)
+        df['h3_index'] = ['89268cc2003ffff', '89268cc2001ffff', '89268cc2004ffff', '89268cc2002ffff']
+        r1 = sr.screen(df, screening_cfg())
+        r2 = sr.screen(df.sample(frac=1, random_state=1), screening_cfg()).loc[df.index]
+        pd.testing.assert_frame_equal(r1, r2)
+        self.assertEqual(r1.sort_values('screening_rank')['h3_index'].tolist(), sorted(df['h3_index']))
+
+    def test_equity_missing_data_rule(self):
+        df = synthetic_cells(4)
+        df.loc[0, ['median_income', 'renter_share', 'renter_cost_burden_share']] = np.nan
+        df.loc[1, 'renter_cost_burden_share'] = np.nan
+        out = sr.screen(df, screening_cfg())
+        self.assertEqual(out['equity_indicators_available'].tolist(), [0, 2, 3, 3])
+        self.assertTrue(out.loc[0, 'equity_imputed'])
+        self.assertEqual(out.loc[0, 'equity_score'], 0.5)
+        self.assertFalse(out.loc[1, 'equity_imputed'])
+        self.assertTrue(0 <= out.loc[1, 'equity_score'] <= 1)
+
+    def test_equity_directions(self):
+        df = synthetic_cells(5)   # income falls, renter and burden rise down the rows -> equity rises
+        out = sr.screen(df, screening_cfg())
+        self.assertTrue(out['equity_score'].is_monotonic_increasing)
+        self.assertEqual(out['equity_score'].iloc[-1], 1.0)
+
+    def test_weights_validated(self):
+        for w in ({'demand': 0.5, 'access': 0.5}, {'demand': 0.6, 'access': 0.6, 'equity': -0.2},
+                  {'demand': 0.4, 'access': 0.4, 'equity': 0.4}):
+            with self.assertRaises(ValueError):
+                sr.validate_weights(w)
+
+    def test_m3_tier_is_not_a_score_input(self):
+        df = synthetic_cells(6)
+        r1 = sr.screen(df.assign(m3_tier_context=1), screening_cfg())
+        r2 = sr.screen(df.assign(m3_tier_context=[5, 4, 3, 2, 1, 1]), screening_cfg())
+        self.assertEqual(r1['screening_rank'].tolist(), r2['screening_rank'].tolist())
+
+    def test_weight_sensitivity(self):
+        out = sr.screen(synthetic_cells(30, nearest_any_km=np.random.RandomState(0).rand(30)), screening_cfg())
+        comp = out[['demand_score', 'access_score', 'equity_score']].rename(columns=lambda c: c[:-6])
+        sens, rng, k10 = sr.weight_sensitivity(comp, out['h3_index'], screening_cfg()['weights'],
+                                               screening_cfg()['sensitivity_weights'], 5)
+        self.assertEqual(len(sens), len(screening_cfg()['sensitivity_weights']))
+        self.assertTrue(sens['spearman_vs_base'].between(-1, 1).all())
+        self.assertTrue((rng['rank_min_across_weights'] <= out['screening_rank'].astype(int)).all())
+        self.assertTrue((rng['rank_max_across_weights'] >= out['screening_rank'].astype(int)).all())
+        self.assertEqual(k10, 3)
+
+
+COUNTY_OUT = {a: OUT / a for a in ('boulder_county', 'denver_county')}
+WEB = ROOT / 'site-selection' / 'data'
+
+
+@unittest.skipUnless(all((p / 'coverage_report_r9.json').exists() for p in COUNTY_OUT.values()),
+                     'county outputs not generated')
+class CountyOutputTests(unittest.TestCase):
     def load(self, a):
-        return (json.loads((STUDY_OUT[a] / 'coverage_report_r9.json').read_text()),
-                gpd.read_file(STUDY_OUT[a] / 'study_area_boundary.geojson').geometry.iloc[0],
-                gpd.read_file(STUDY_OUT[a] / 'h3_cells_r9.geojson'),
-                pd.read_csv(STUDY_OUT[a] / 'zctas_intersecting.csv', dtype={'zcta': str}))
+        rep = json.loads((COUNTY_OUT[a] / 'coverage_report_r9.json').read_text())
+        t = pd.read_csv(COUNTY_OUT[a] / 'h3_screening_r9.csv', dtype={'assigned_zcta': str})
+        return rep, t
 
-    def test_geometry_cells_and_coverage(self):
-        for a in STUDY_OUT:
-            rep, area, cells, zi = self.load(a)
-            self.assertTrue(area.is_valid, a)
-            self.assertTrue(cells.is_valid.all(), a)
-            self.assertFalse(cells['h3_index'].duplicated().any(), a)
-            self.assertTrue(all(h3.get_resolution(c) == 9 for c in cells['h3_index']), a)
-            self.assertTrue(all(area.covers(Point(x, y)) for x, y in zip(cells['center_lon'], cells['center_lat'])), a)
-            self.assertFalse({c.lower() for c in cells.columns} & set(sg.FORBIDDEN_CELL_COLUMNS), a)
-            self.assertGreater(rep['h3']['share_of_zcta_covered_by_cells'], 0.93, a)
-            self.assertTrue(set(cells['center_zcta']) <= set(zi['zcta']), a)
-            self.assertEqual(rep['shared']['comparison_matches_pilot_summary'], True)
-            self.assertEqual(rep['shared']['frozen_inputs_unchanged']['data/processed/need_ranking.csv'],
-                             FROZEN_NEED_RANKING_SHA256)
+    def test_boundary_alignment_and_cell_uniqueness(self):
+        seen = set()
+        for a in COUNTY_OUT:
+            rep, t = self.load(a)
+            al = rep['boundary']['block_alignment']
+            self.assertLess(al['symmetric_difference_km2'], 0.01)
+            self.assertFalse(rep['boundary']['simplified'])
+            parts = rep['boundary']['largest_parts_km2']   # projected (km2), not source-CRS degrees
+            self.assertEqual(len(parts), min(rep['boundary']['polygon_parts'], 6))
+            self.assertGreater(parts[0], 0.9 * rep['boundary']['area_km2_epsg5070'])
+            self.assertLessEqual(sum(parts), rep['boundary']['area_km2_epsg5070'] + 0.01)
+            self.assertFalse(t['h3_index'].duplicated().any())
+            self.assertTrue(all(h3.get_resolution(c) == 9 for c in t['h3_index']))
+            self.assertEqual(rep['h3']['centres_outside_county'], 0)
+            self.assertFalse(seen & set(t['h3_index']))
+            seen |= set(t['h3_index'])
+            self.assertTrue(t['share_in_county'].between(0, 1).all())
 
-    def test_boulder_is_the_official_municipal_boundary(self):
-        rep, area, _, zi = self.load('boulder')
-        m = pd.DataFrame(rep['municipalities_intersecting']).set_index('municipality')
-        self.assertAlmostEqual(m.loc['Boulder', 'share_of_study_area'], 1.0, places=3)
-        self.assertGreater(rep['vintage_check_tiger2020_place']['intersection_over_union'], 0.95)
+    def test_ranks_contiguous_within_each_county(self):
+        for a in COUNTY_OUT:
+            rep, t = self.load(a)
+            e = t[t['eligible']]
+            self.assertEqual(sorted(e['screening_rank'].astype(int)), list(range(1, len(e) + 1)))
+            self.assertTrue((t['n_ranked'] == len(e)).all())
+            self.assertTrue(t.loc[~t['eligible'], 'screening_rank'].isna().all())
+            self.assertTrue(e['catchment_occupied_units'].ge(rep['screening']['min_catchment_occupied_units']).all())
+            for c in ('demand_score', 'access_score', 'equity_score'):
+                self.assertTrue(e[c].between(0, 1).all(), c)
+            for c in ('demand_score', 'access_score'):   # single-indicator percentiles span the full range
+                self.assertGreater(e[c].max() - e[c].min(), 0.99, c)
+            exp = 0.40 * e['demand_score'] + 0.35 * e['access_score'] + 0.25 * e['equity_score']
+            self.assertLess(float((exp - e['screening_score']).abs().max()), 2e-6)
+            self.assertTrue((t['screening_label'] == 'Preliminary H3 Screening Rank').all())
+            self.assertFalse({c.lower() for c in t.columns} & set(sg.FORBIDDEN_CELL_COLUMNS))
 
-    def test_denver_includes_all_tiers_and_anchors(self):
-        rep, _, cells, zi = self.load('denver')
-        real = zi[~zi['sliver_overlap']]
-        self.assertGreater(set(real['tier_composite'].dropna().astype(int)), {1})
-        anchors = zi[zi['is_anchor']].set_index('zcta')
-        self.assertEqual(sorted(anchors.index), ['80220', '80231', '80235', '80236'])
-        self.assertTrue((anchors['share_of_feature'] > 0.999).all())
-        self.assertGreater(len({m['municipality'] for m in rep['municipalities_intersecting']}), 1)
-        rk = sg.read_need_ranking().astype({'zcta': str}).set_index('zcta')
-        z = zi[zi['in_need_ranking']].set_index('zcta')
-        self.assertTrue((rk.loc[z.index, 'tier_composite'].to_numpy() == z['tier_composite'].to_numpy()).all())
+    def test_rank_differs_from_frozen_tier(self):
+        _, t = self.load('denver_county')
+        e = t[t['eligible'] & t['m3_tier_context'].notna()]
+        # Cells in the same frozen tier span very different H3 ranks: the tier is context, not copied.
+        spread = e.groupby('m3_tier_context')['screening_rank'].agg(['min', 'max'])
+        self.assertTrue(((spread['max'] - spread['min']) > 500).all())
 
-    def test_station_layers_use_real_coordinates_and_include_neighbours(self):
+    def test_catchment_totals_not_double_counted(self):
+        for a in COUNTY_OUT:
+            rep, t = self.load(a)
+            ct = rep['county_totals']
+            u = ct['eligible_catchment_union']
+            self.assertLessEqual(u['occupied_units_in_county'], ct['occupied_units_in_county_2020'])
+            self.assertEqual(u['occupied_units'], u['occupied_units_in_county'] + u['occupied_units_outside_county'])
+            self.assertGreater(ct['sum_of_eligible_cell_catchments_not_a_total'], u['occupied_units'])
+
+    def test_stations_include_neighbours_and_real_coordinates(self):
         from pyproj import Geod
         g = Geod(ellps='WGS84')
-        for a in STUDY_OUT:
-            rep, _, cells, _ = self.load(a)
-            st = gpd.read_file(STUDY_OUT[a] / 'public_stations.geojson').set_index('station_id')
-            self.assertFalse(st.index.duplicated().any(), a)
-            self.assertGreater((~st['inside_study_area']).sum(), 0, a)
-            self.assertLess(float(np.abs(st.geometry.x - st['longitude']).max()), 1e-6, a)
-            near = cells.dropna(subset=['nearest_any_station_id']).iloc[::50]
-            far = near[~near['nearest_any_station_id'].isin(st.index)]
-            self.assertTrue(far.empty, f'{a}: nearest station missing from layer')
-            _, _, d = g.inv(near['center_lon'].to_numpy(), near['center_lat'].to_numpy(),
-                            st.loc[near['nearest_any_station_id'], 'longitude'].to_numpy(),
-                            st.loc[near['nearest_any_station_id'], 'latitude'].to_numpy())
-            self.assertLess(float(np.abs(d / 1000 - near['nearest_any_km'].to_numpy()).max()), 0.001, a)
+        for a in COUNTY_OUT:
+            rep, t = self.load(a)
+            st = gpd.read_file(COUNTY_OUT[a] / 'public_stations_r9.geojson').set_index('station_id')
+            self.assertGreater((~st['inside_county']).sum(), 0)
+            e = t[t['eligible']].iloc[::40]
+            self.assertTrue(e['nearest_any_station_id'].astype(str).isin(st.index).all())
+            _, _, d = g.inv(e['center_lon'].to_numpy(), e['center_lat'].to_numpy(),
+                            st.loc[e['nearest_any_station_id'].astype(str), 'longitude'].to_numpy(),
+                            st.loc[e['nearest_any_station_id'].astype(str), 'latitude'].to_numpy())
+            self.assertLess(float(np.abs(d / 1000 - e['nearest_any_km'].to_numpy()).max()), 0.001)
+            self.assertGreater(rep['stations']['eligible_cells_nearest_station_outside_county'], 0)
+
+    def test_frozen_inputs_and_comparisons(self):
+        for a in COUNTY_OUT:
+            rep, _ = self.load(a)
+            self.assertEqual(rep['shared']['frozen_inputs_unchanged']['data/processed/need_ranking.csv'],
+                             FROZEN_NEED_RANKING_SHA256)
+            self.assertIs(rep['shared']['comparison_matches_pilot_summary'], True)
+            self.assertEqual({c['zcta'] for c in rep['comparison']}, {'80835', '80840'})
+
+    def test_web_assets_match_tables(self):
+        for a, slug in (('boulder_county', 'boulder'), ('denver_county', 'denver')):
+            _, t = self.load(a)
+            j = json.loads((WEB / f'{slug}_r9.json').read_text())
+            e = t[t['eligible']].sort_values('screening_rank')
+            self.assertEqual(j['cells']['h3'], e['h3_index'].tolist())
+            self.assertEqual(j['cells']['rank'], e['screening_rank'].astype(int).tolist())
+            self.assertEqual(j['meta']['n_ranked'], len(e))
+            self.assertEqual(j['meta']['label'], 'Preliminary H3 Screening Rank')
+            inel = set()
+            for grp in j['ineligible']:
+                inel |= set(h3.uncompact_cells(grp['cells'], 9))
+            self.assertEqual(inel, set(t.loc[~t['eligible'], 'h3_index']))
+            self.assertTrue(any(not x for x in j['stations']['inside']))
+
+
+class WebPageTests(unittest.TestCase):
+    def test_page_wiring(self):
+        html = (ROOT / 'site-selection.html').read_text()
+        for needle in ('id="ss-county"', 'id="ss-map"', 'id="ss-table"', 'id="ss-search"', 'id="ss-loading"',
+                       'site-selection/site-selection.js', 'integrity="sha384-', 'Preliminary H3 Screening Rank',
+                       'not a confirmed or buildable site'.replace('a confirmed', 'a confirmed')):
+            self.assertIn(needle, html)
+        js = (ROOT / 'site-selection' / 'site-selection.js').read_text()
+        self.assertIn('site-selection/data/${slug}_r${RES}.json', js)   # one county file per selection
+        self.assertNotIn('denver_r9.json', js)
+        self.assertNotIn('boulder_r9.json', js)
+
+
+if __name__ == '__main__':
+    unittest.main()

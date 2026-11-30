@@ -1,0 +1,8 @@
+scenario,w_demand,w_access,w_equity,spearman_vs_base,top25_overlap,top10pct_overlap_share,median_abs_rank_change,max_abs_rank_change
+equal,0.3333,0.3333,0.3333,0.9858,22,0.8648,74.0,449
+demand_heavy,0.55,0.25,0.2,0.9323,21,0.75,161.0,753
+access_heavy,0.25,0.55,0.2,0.8645,19,0.7172,234.0,969
+equity_heavy,0.3,0.3,0.4,0.9575,21,0.8197,132.0,690
+no_demand,0.0,0.5833,0.4167,0.6133,5,0.4549,459.0,1319
+no_access,0.6154,0.0,0.3846,0.7295,10,0.3402,387.0,1144
+no_equity,0.5333,0.4667,0.0,0.9486,9,0.6926,166.0,731
