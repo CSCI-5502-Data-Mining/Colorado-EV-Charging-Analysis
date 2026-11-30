@@ -1,0 +1,61 @@
+file,variable,type,units_or_categories,meaning,notes
+pilot_h3_cells_r9.geojson,h3_index,string,H3 cell id,H3 v4 cell index,Analysis unit only; not a buildable or actual site
+pilot_h3_cells_r9.geojson,h3_resolution,int,9 (10 via --resolution 10),H3 resolution,Res 9 avg edge ~201 m / area ~0.105 km2; res 10 ~76 m / ~0.015 km2
+pilot_h3_cells_r9.geojson,source_zcta,string,5-digit,2020 ZCTA whose polygon contains the cell centre,Centre containment via h3.h3shape_to_cells; each cell has exactly one source ZCTA
+pilot_h3_cells_r9.geojson,pilot_role,string,pilot | special_use_qa,Role of the source ZCTA,80840 is special_use_qa and is not treated as a suitable public charging site
+pilot_h3_cells_r9.geojson,containment,string,center,Containment rule used,full/overlap counts are reported in the QA report as sensitivity only
+pilot_h3_cells_r9.geojson,n_selecting_zctas,int,count,Number of requested ZCTAs that selected this cell,Always 1 under centre containment
+pilot_h3_cells_r9.geojson,center_lat / center_lon,float,degrees (EPSG:4326),Cell centre from h3.cell_to_latlng,
+pilot_h3_cells_r9.geojson,cell_area_m2,float,m2,Spherical cell area from h3.cell_area,
+pilot_h3_cells_r9.geojson,n_overlapping_zctas,int,count,Number of 2020 ZCTAs the cell overlaps,From the equal-area (EPSG:5070) lookup
+pilot_h3_cells_r9.geojson,share_in_source_zcta,float,0-1,Share of cell area inside its source ZCTA,
+pilot_h3_cells_r9.geojson,share_outside_any_zcta,float,0-1,Share of cell area outside every 2020 ZCTA,ZCTAs do not cover all land
+pilot_h3_cells_r9.geojson,crosses_zcta_boundary,bool,,Cell overlaps more than one ZCTA,
+pilot_h3_cells_r9.geojson,nearest_{any|dcfc|l2}_station_id,string,AFDC ID,Nearest existing public station (any type / with DC fast / with Level 2) to the cell centre,Search covers all Colorado stations; ZCTA boundaries are not treated as access limits
+pilot_h3_cells_r9.geojson,nearest_{any|dcfc|l2}_km,float,km,Straight-line WGS84 geodesic distance from cell centre to that station,Not road-network distance or drive time
+pilot_h3_cells_r9.geojson,nearest_{any|dcfc|l2}_zcta,string,5-digit,Point-in-polygon ZCTA of that station,
+pilot_h3_cells_r9.geojson,nearest_any_outside_source_zcta,bool,,Nearest station lies in a different ZCTA than the cell,
+pilot_h3_zcta_lookup_r9.csv,h3_index / source_zcta,string,,Cell and its centre-containment ZCTA,One row per (cell; overlapping ZCTA) pair
+pilot_h3_zcta_lookup_r9.csv,zcta,string,5-digit,An overlapping 2020 ZCTA (pilot or neighbour),
+pilot_h3_zcta_lookup_r9.csv,is_source_zcta / center_in_zcta,bool,,Whether this ZCTA is the source / holds the cell centre,Exactly one center_in_zcta row per cell
+pilot_h3_zcta_lookup_r9.csv,overlap_area_m2 / overlap_share,float,m2 / 0-1,Equal-area (EPSG:5070) overlap and share of the cell,Geometric overlap only; not a population or household weight
+pilot_h3_zcta_lookup_r9.csv,zcta_tier_composite / zcta_rank_composite / zcta_special_use_flag / zcta_in_need_ranking,mixed,,Frozen Milestone 3 values for the overlapping ZCTA,Copied unchanged from need_ranking.csv; blank if not ranked
+co_public_stations_afdc.geojson,station_id,string,AFDC ID,Unique station ID,Deduplicated on ID (keep first) as in Milestone 2
+co_public_stations_afdc.geojson,latitude / longitude,float,degrees (WGS84),AFDC station coordinates,Validated: parseable; in range; not 0/0; inside the Colorado bbox
+co_public_stations_afdc.geojson,l1_ports / l2_ports / dcfc_ports / total_ports,int,ports,Port counts by level,Blank level -> 0 when another level is reported; all blank -> unknown (ports_unknown)
+co_public_stations_afdc.geojson,charger_type,string,e.g. L2 | DCFC | L2+DCFC | unknown,Levels with at least one port,
+co_public_stations_afdc.geojson,colocated_station_count,int,count,Stations (distinct IDs) at identical coordinates,Kept; separate listings at one site
+co_public_stations_afdc.geojson,possible_duplicate_listing,bool,,Same normalized name and coordinates as another ID,Flagged; not dropped
+co_public_stations_afdc.geojson,mailing_zip5 / zcta_polygon / mailing_zip_matches_polygon,string / bool,,AFDC mailing ZIP vs point-in-polygon 2020 ZCTA,Milestone 3 counted by mailing ZIP; that frozen result is unchanged
+co_public_stations_afdc.geojson,ev_network / ev_connector_types / facility_type / restricted_access / geocode_status / date_last_confirmed / open_date,string,,AFDC descriptive fields,Listed stations are not utilization or real-time availability
+pilot_census_blocks_2020.gpkg,block_geoid,string,15-digit,2020 Census block GEOID,Blocks within 2 km of a pilot/QA ZCTA (EPSG:4269 source geometry)
+pilot_census_blocks_2020.gpkg,zcta_2020,string,5-digit,ZCTA containing the block internal point,Blocks nest in 2020 ZCTAs; NA if outside every ZCTA
+pilot_census_blocks_2020.gpkg,P1_001N / H1_001N / H1_002N / H1_003N,int,persons / housing units,PL 94-171 population; housing units; occupied; vacant,Source resolution only; never allocated to H3 cells; subject to 2020 disclosure-avoidance noise
+pilot_census_blocks_2020.gpkg,pop20 / housing20,int,,TIGER/Line block POP20 / HOUSING20,Identical to P1_001N / H1_001N for all Colorado blocks
+pilot_census_blocks_2020.gpkg,occupied_units_per_land_km2,float,units / km2,H1_002N / block land area,Map context only; NA for water-only blocks
+pilot_zctas_2020.gpkg,zcta / pilot_role / adjacent_to,string,pilot | special_use_qa | adjacent,Pilot/QA ZCTA polygons and their neighbours,Full-resolution 2020 TIGER/Line geometry
+pilot_zctas_2020.gpkg,tier_composite / rank_composite / score_composite / tier_baseline / special_use_flag,mixed,,Frozen Milestone 3 ranking values,Copied unchanged; blank if not ranked
+pilot_zcta_summary_r9.csv,(columns),mixed,,One row per pilot/QA ZCTA: frozen ranking fields; polygon profile; cell coverage; containment sensitivity; station counts inside and in rings outside; block sums; DHC ZCTA counts,See pilot_qa_report_r9.md for definitions
+zcta_need_ranking_join_audit.csv,(columns),mixed,,One row per ranked / Milestone 3 / Colorado-prefix code with polygon_matched and ranking membership,Documents unmatched and unranked codes
+{county}/h3_screening_r9.csv,h3_index / h3_resolution,string / int,H3 v4 id / 9,County hexagon (centre inside the county),Every county cell; ineligible cells kept with a reason
+{county}/h3_screening_r9.csv,screening_rank / n_ranked,int,1..N,Preliminary H3 Screening Rank within the county; N = eligible cells,Blank for ineligible cells; ties broken by demand then access then h3_index
+{county}/h3_screening_r9.csv,screening_score,float,0-1,0.40 demand + 0.35 access + 0.25 equity (proposed weights),Preliminary; not a siting decision
+{county}/h3_screening_r9.csv,demand_score / access_score / equity_score,float,0-1,Within-county percentile components over eligible cells,Same percentile rule as rank_need.minmax
+{county}/h3_screening_r9.csv,eligible / ineligibility_reason,bool / string,mostly_outside_county | mostly_water | low_residential_catchment,Candidate eligibility,Rules in coverage_report_r9.md
+{county}/h3_screening_r9.csv,catchment_occupied_units / catchment_blocks,int,housing units / blocks,2020 PL 94-171 H1_002N in blocks whose internal point is within 800 m of the cell centre,Catchment measure; not households inside the cell; never summed across cells
+{county}/h3_screening_r9.csv,catchment_occupied_units_400m / _1600m,int,housing units,Same catchment at the sensitivity radii,
+{county}/h3_screening_r9.csv,nearest_any_km / _station_id / nearest_any_outside_county; nearest_dcfc_*; nearest_l2_*,mixed,km,Geodesic straight-line distance to the nearest public AFDC station (any county),Access gap uses nearest_any_km
+{county}/h3_screening_r9.csv,assigned_zcta / share_in_assigned_zcta / n_overlapping_zctas / crosses_zcta_boundary,mixed,,ZCTA holding the cell centre and boundary attributes,
+{county}/h3_screening_r9.csv,median_income / renter_share / renter_cost_burden_share / acs_households / acs_below_household_floor,mixed,USD / 0-1,Assigned-ZCTA ACS 2020-2024 equity indicators,Missing when ACS households < 100
+{county}/h3_screening_r9.csv,equity_indicators_available / equity_imputed,int / bool,0-3,Equity indicators available; imputed = none available (score 0.5),
+{county}/h3_screening_r9.csv,m3_tier_context / m3_rank_context / m3_special_use_context,mixed,,Frozen Milestone 3 values of the assigned ZCTA,Context only; not a score input
+{county}/h3_screening_r9.csv,rank_min_across_weights / rank_max_across_weights,int,,Rank range across base + 7 weight sets,
+{county}/h3_screening_r9.csv,scenarios_in_top10pct / in_top10pct,int / bool,0-8,"Weight sets (base + 7 alternatives) that place the cell in the county top 10%; in_top10pct = base rank <= ceil(0.1 n)","Sensitivity result for fixed test weights, not a probability of correctness"
+{county}/h3_screening_r9.csv,priority_group,int,1-5,"Screening priority group: equal-size bands (quintiles) of screening_rank; 1 = top 20%","Display grouping of the rank (same classes as figures 17/18), not a separate score; blank when not ranked"
+{county}/h3_screening_r9.csv,share_in_county / water_share / municipality / center_lat / center_lon / cell_area_m2 / screening_label,mixed,,Cell geometry attributes and context (municipality from DOLA),
+{county}/weight_sensitivity_r9.csv,scenario / w_* / spearman_vs_base / top25_overlap / top10pct_overlap_share / median_abs_rank_change / max_abs_rank_change,mixed,,Re-ranking of the fixed eligible set under alternative weights,
+{county}/county_boundary_cells_r9.csv,h3_index / share_in_county / centre_in_county / role / area_inside_county_m2,mixed,,Every hexagon crossing the county edge,neighbour_cell_partly_inside rows are not county cells
+{county}/zctas_intersecting_r9.csv,zcta / overlap_km2 / share_of_feature / sliver_overlap / tier_composite / ... / county_cells / eligible_cells / best_screening_rank,mixed,,Every ZCTA intersecting the county with frozen M3 values as context,best_screening_rank is the best H3 rank among cells assigned to the ZCTA
+{county}/h3_zcta_lookup_r9.csv,h3_index / zcta / center_in_zcta / overlap_area_m2 / overlap_share / zcta_tier_composite,mixed,,Many-to-many cell-ZCTA lookup,Geometric shares only
+{county}/public_stations_r9.geojson,(station columns) + inside_county / distance_to_county_km,mixed,km,Public stations inside the county or within 10 km (plus any station that is nearest to a county cell),
+site-selection/data/{boulder|denver}_r9.json,meta / cells / ineligible / zctas / stations / boundary,json,,Compact web asset for site-selection.html,Eligible cells as columnar arrays; ineligible cells H3-compacted; cells.group = priority_group; cells.t10 = scenarios_in_top10pct

@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="description" content="Preliminary H3 Screening Rank for public EV charging in Boulder County and Denver County, Colorado (CSCI 5502 project)." />
+<title>Site Selection: Preliminary H3 Screening Rank | Colorado EV Access</title>
+<link rel="stylesheet" href="styles.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous" />
+<link rel="stylesheet" href="site-selection/site-selection.css" />
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+</head>
+<body data-status="loading">
+<header class="site-header">
+<div class="container nav-wrap">
+<a class="brand" href="index.html">Colorado EV Access</a>
+<button class="menu-toggle" aria-label="Toggle navigation" aria-controls="primary-nav" aria-expanded="false">☰</button>
+<nav class="nav-links" id="primary-nav" aria-label="Primary">
+<a href="index.html#top">Overview</a>
+<a href="index.html#questions">Research</a>
+<a href="index.html#data">Data</a>
+<a href="index.html#models">Models &amp; Results</a>
+<a href="site-selection.html" aria-current="page">Site Selection</a>
+<a href="index.html#about">About</a>
+</nav>
+</div>
+</header>
+
+<nav class="subnav" aria-label="On this page">
+<div class="container subnav-inner">
+<span class="subnav-label">Site Selection:</span>
+<a href="#ss-explorer">Map Explorer</a>
+<a href="#ss-method">Methodology</a>
+<a href="#ss-limits">Limitations</a>
+</div>
+</nav>
+
+<main class="ss-main">
+<section class="ss-intro">
+<div class="container">
+<p class="section-kicker">H3 site selection · Phase 1</p>
+<h1 class="ss-title">Preliminary H3 Screening Rank</h1>
+<p class="ss-lede">A within-county screening order of H3 resolution-9 hexagons (about 0.1 km² each) for
+further study of public EV charging in <strong>Boulder County</strong> and <strong>Denver County</strong>. Each county
+is ranked separately from 1 to N using three components: a residential demand proxy (40%), the existing
+public charging-access gap (35%), and equity context (25%). The map shows five broad priority groups (quintiles of the
+within-county rank); each hexagon's exact rank is in its details.</p>
+<div class="ss-callout" role="note">
+<strong>Preliminary screening, not a siting decision.</strong> No ranked hexagon is a confirmed or buildable site.
+The rank does not yet include road-network accessibility, traffic or utilization evidence, or site feasibility
+(land, parking, permitting, grid capacity). The 40/35/25 weights are initial proposed weights, not validated;
+see the weight sensitivity below.
+</div>
+</div>
+</section>
+
+<section class="container ss-app" id="ss-explorer" aria-label="Interactive screening map">
+<div class="ss-controls" role="group" aria-label="Map controls">
+<label class="ss-field">County
+<select id="ss-county">
+<option value="boulder">Boulder County</option>
+<option value="denver">Denver County</option>
+</select>
+</label>
+<label class="ss-field">Colour hexagons by
+<select id="ss-theme">
+<optgroup label="Preliminary H3 Screening Rank">
+<option value="group" selected>Screening priority group (5 groups)</option>
+<option value="t10">Weight sensitivity: top-10% count (not a probability)</option>
+</optgroup>
+<optgroup label="Charger proximity">
+<option value="km">Distance to nearest public station</option>
+<option value="dcfc_km">Distance to nearest DC fast station</option>
+</optgroup>
+<optgroup label="Residential catchment">
+<option value="units">Occupied housing units within 800 m (2020)</option>
+</optgroup>
+<optgroup label="Equity indicators (assigned ZCTA)">
+<option value="equity">Equity context score</option>
+<option value="income">Median household income</option>
+<option value="renter">Renter share</option>
+<option value="burden">Renter cost burden (≥30% of income)</option>
+</optgroup>
+</select>
+</label>
+<fieldset class="ss-toggles">
+<legend>Layers</legend>
+<label><input type="checkbox" id="ss-show-stations" checked /> Public stations (incl. outside county)</label>
+<label><input type="checkbox" id="ss-show-ineligible" checked /> Ineligible hexagons</label>
+<label><input type="checkbox" id="ss-show-boundary" checked /> County boundary</label>
+<label><input type="checkbox" id="ss-show-catchment" checked /> 800 m catchment of selected hexagon</label>
+</fieldset>
+</div>
+
+<div class="ss-summary" id="ss-summary" aria-live="polite"></div>
+
+<div class="ss-mapgrid">
+<div class="ss-mapwrap">
+<div id="ss-map" role="application" aria-label="Map of H3 hexagons, stations and county boundary"></div>
+<div class="ss-loading" id="ss-loading" role="status" aria-live="polite">
+<div class="ss-spinner" aria-hidden="true"></div><span>Loading county data…</span>
+</div>
+</div>
+<aside class="ss-panel" id="ss-panel" aria-live="polite" tabindex="-1">
+<h2 class="ss-panel-title">Hexagon details</h2>
+<p class="ss-muted">Click a hexagon on the map or a row in the table to see its priority group, exact rank,
+weight sensitivity, the three component scores, its assigned ZCTA, source vintages, and limitations.</p>
+</aside>
+</div>
+
+<div class="ss-tablewrap">
+<div class="ss-table-head">
+<h2 id="ss-table-title">Ranked hexagons</h2>
+<div class="ss-table-tools">
+<label class="ss-field ss-search">Search
+<input type="search" id="ss-search" placeholder="H3 ID, ZCTA, or municipality" autocomplete="off" />
+</label>
+<label class="ss-field">Rows
+<select id="ss-pagesize"><option>25</option><option>50</option><option>100</option></select>
+</label>
+</div>
+</div>
+<div class="ss-table-scroll">
+<table class="ss-table" id="ss-table">
+<thead><tr>
+<th data-key="group" data-type="num" aria-sort="ascending"><button type="button">Priority group</button></th>
+<th data-key="h3" data-type="str"><button type="button">H3 cell</button></th>
+<th data-key="score" data-type="num"><button type="button">Final score</button></th>
+<th data-key="demand" data-type="num"><button type="button">Demand (40%)</button></th>
+<th data-key="access" data-type="num"><button type="button">Access gap (35%)</button></th>
+<th data-key="equity" data-type="num"><button type="button">Equity (25%)</button></th>
+<th data-key="units" data-type="num"><button type="button">Units in 800 m catchment</button></th>
+<th data-key="km" data-type="num"><button type="button">Nearest station (km)</button></th>
+<th data-key="zcta" data-type="str"><button type="button">Assigned ZCTA</button></th>
+<th data-key="tier" data-type="num"><button type="button">M3 tier (context)</button></th>
+<th data-key="muni" data-type="str"><button type="button">Municipality</button></th>
+<th data-key="t10" data-type="num" title="Weight sets (of those tested) that place the hexagon in the county top 10%. A sensitivity result, not a probability."><button type="button">Top 10% under weight sets</button></th>
+</tr></thead>
+<tbody id="ss-tbody"><tr><td colspan="12" class="ss-muted">Loading…</td></tr></tbody>
+</table>
+</div>
+<div class="ss-pager">
+<button type="button" id="ss-prev">‹ Previous</button>
+<span id="ss-pageinfo"></span>
+<button type="button" id="ss-next">Next ›</button>
+</div>
+</div>
+
+<div class="ss-sens" id="ss-sens"></div>
+</section>
+
+<section class="container ss-text" id="ss-method">
+<h2>Method</h2>
+<ul>
+<li><strong>Study areas.</strong> Official U.S. Census TIGER/Line 2020 county polygons: Boulder County (GEOID 08013) and
+Denver County (08031). This is the same vintage as the 2020 Census blocks. Holes, disconnected parts, and irregular edges
+are kept as published.</li>
+<li><strong>Hexagons.</strong> H3 v4 resolution 9. A hexagon belongs to the county that contains its centre, so no
+hexagon is counted in two counties. Its share of area inside the county is recorded, and edge hexagons whose centre
+lies outside the county are listed but not ranked.</li>
+<li><strong>Demand proxy (40%).</strong> 2020 Census PL 94-171 occupied housing units (H1_002N) in blocks whose
+internal point is within 800 m (straight line) of the hexagon centre, including blocks across the county line. This
+is a <em>catchment</em> measure: neighbouring hexagons share blocks, so it is not a count of households inside the
+hexagon, and catchments are never added together into county totals.</li>
+<li><strong>Access gap (35%).</strong> Straight-line distance from the hexagon centre to the nearest existing public
+station in the frozen AFDC snapshot (2026-10-15, public, existing, electric). Stations outside the county count.</li>
+<li><strong>Equity context (25%).</strong> The mean of three indicators for the hexagon's assigned (centre) ZCTA, taken
+from ACS 2020-2024 5-year estimates: lower median household income, higher renter share, and higher renter cost
+burden. Each indicator is ranked within the county.</li>
+<li><strong>Normalization and rank.</strong> Each component is a within-county percentile over eligible hexagons, using
+the same rule as the frozen Milestone 3 ranking. Final score = 0.40·demand + 0.35·access + 0.25·equity. Ranks run
+1 to N within each county. Ties are broken by demand, then access, then H3 ID.</li>
+<li><strong>Priority groups.</strong> The map groups ranked hexagons into five equal-size bands of the within-county
+rank: group 1 is the top 20%, group 5 the bottom 20%. These are the same classes as the county map figures. The groups
+are a display of the rank, not a separate score; the exact rank is shown in each hexagon's details.</li>
+<li><strong>Weight sensitivity per hexagon.</strong> The hexagon is re-ranked under eight weight sets: the 40/35/25 base and
+seven alternatives (equal weights, demand-, access- and equity-heavy, and each component dropped). The indicator counts how
+many of the eight place it in the county top 10%. This is a sensitivity result for fixed test weights. It is not a
+probability that the hexagon is a correct or suitable location.</li>
+<li><strong>Eligibility.</strong> A hexagon is excluded if less than half of it lies inside the county, if water covers
+more than half of it, or if fewer than 100 occupied
+units fall within its 800 m catchment. The second rule keeps remote, unpopulated hexagons (mountains, open space,
+the airport) from ranking highly just because they are far from chargers. Excluded hexagons are shown in grey and are
+not in the rank denominator.</li>
+<li><strong>Missing data.</strong> Equity indicators are treated as missing when the ZCTA has fewer than 100 ACS
+households. The equity score averages whichever indicators are available, and a hexagon with none gets the neutral 0.5.
+The frozen Milestone 3 ZCTA tier is shown only as context; it is not an input to the hexagon rank.</li>
+</ul>
+</section>
+
+<section class="container ss-text" id="ss-limits">
+<h2>Limitations</h2>
+<ul>
+<li>Hexagons are analysis units. A high rank marks an area worth studying further, not a confirmed or buildable site.</li>
+<li>No road-network travel time, traffic counts, charger utilization, or reliability data are included yet. All distances
+are straight-line.</li>
+<li>No grid-capacity, transformer, or electrical-feasibility information is used.</li>
+<li>Equity context is a ZCTA-level value applied to every hexagon in that ZCTA, so it does not vary within a ZCTA and is
+not measured separately for each hexagon. ACS estimates carry margins of error.</li>
+<li>Neighbouring hexagons' 800 m residential catchments overlap. Several adjacent top-ranked hexagons may represent the same
+geographic opportunity, not separate ones.</li>
+<li>2020 block counts include Census disclosure-avoidance noise and predate recent development.</li>
+<li>EV registrations, the Milestone 3 demand measure, are not charger use; this page uses housing units as the demand proxy.</li>
+<li>The weights are proposed, not validated. The sensitivity table shows how far ranks move under other weight sets.</li>
+</ul>
+<p class="ss-muted">Code: <code>src/site_selection_study_areas.py</code>, <code>src/site_selection_rank.py</code>. Tables and
+reports: <code>data/processed/site_selection/{boulder_county,denver_county}/</code>.</p>
+</section>
+</main>
+
+<footer>
+<div class="container footer-inner">
+<span>CSCI 5502 · Semester Group Project · H3 Site Selection (Phase 1, preliminary)</span>
+<span>Eddie Strand · Snehal Bhatnagar · Abdullah Bharde</span>
+</div>
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/h3-js@4.4.0/dist/h3-js.umd.js"
+        integrity="sha384-Nk1k8oEtywe2AB2bxte3YzJLs/iA2WDd/TxHoEzUxlrrqoAA38iRHP0PVNyID2Jj" crossorigin="anonymous"></script>
+<script src="script.js"></script>
+<script src="site-selection/site-selection.js"></script>
+</body>
+</html>

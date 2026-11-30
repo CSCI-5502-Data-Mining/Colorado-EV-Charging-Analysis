@@ -43,4 +43,12 @@ figures/*.jpg
 !figures/12_need_ranking_shift.png
 !figures/13_need_ranking_equity.png
 !figures/14_urban_rural_ports.png
-!figures/15_renter_cost_burden.png
+!figures/15_renter_cost_burden.png# H3 site selection Phase 1: large derived layers stay local (regenerate with
+# src/site_selection_pilot.py); raw Census geometry lives in data/raw/geo/ (ignored above)
+data/interim/
+data/processed/site_selection/*_r10.*
+!figures/16_site_selection_pilot_map.png
+data/processed/site_selection/*/*_r10.*
+site-selection/data/*_r10.json
+!figures/17_site_selection_boulder_county_map.png
+!figures/18_site_selection_denver_county_map.png

@@ -1,0 +1,56 @@
+{
+  "_comment": "H3 site-selection Phase 1, county study areas + Preliminary H3 Screening Rank. Shares H3 resolution, containment, CRS, and station buffers with config/site_selection_pilot.json. The screening rank is preliminary: no road-network access, traffic/utilization evidence, or site feasibility yet.",
+  "county_boundaries": {
+    "file": "data/raw/geo/tl_2020_us_county.zip",
+    "source": "U.S. Census Bureau TIGER/Line Shapefiles, counties",
+    "vintage": "TIGER/Line 2020 (legal boundaries as of January 1, 2020; same vintage as the 2020 Census blocks)",
+    "url": "https://www2.census.gov/geo/tiger/TIGER2020/COUNTY/tl_2020_us_county.zip"
+  },
+  "study_areas": {
+    "boulder_county": {
+      "label": "Boulder County",
+      "county_geoid": "08013",
+      "map_figure": "17_site_selection_boulder_county_map.png",
+      "web_slug": "boulder"
+    },
+    "denver_county": {
+      "label": "Denver County",
+      "county_geoid": "08031",
+      "map_figure": "18_site_selection_denver_county_map.png",
+      "web_slug": "denver"
+    }
+  },
+  "comparison_zctas": {
+    "80835": "rural_comparison",
+    "80840": "special_use_qa"
+  },
+  "sliver_overlap": {"max_km2": 0.05, "max_share_of_zcta": 0.01},
+  "station_layer_reach_m": 10000,
+  "screening": {
+    "label": "Preliminary H3 Screening Rank",
+    "weights": {"demand": 0.40, "access": 0.35, "equity": 0.25},
+    "weights_status": "Initial proposed weights from the project brief; not validated or tuned. See weight sensitivity.",
+    "catchment_radius_m": 800,
+    "catchment_radius_sensitivity_m": [400, 1600],
+    "min_catchment_occupied_units": 100,
+    "min_catchment_sensitivity": [50, 200],
+    "max_water_share": 0.5,
+    "min_share_in_county": 0.5,
+    "equity_min_acs_households": 100,
+    "equity_indicators": {
+      "median_income": "lower",
+      "renter_share": "higher",
+      "renter_cost_burden_share": "higher"
+    },
+    "sensitivity_weights": {
+      "equal": {"demand": 0.3333333333333333, "access": 0.3333333333333333, "equity": 0.3333333333333334},
+      "demand_heavy": {"demand": 0.55, "access": 0.25, "equity": 0.20},
+      "access_heavy": {"demand": 0.25, "access": 0.55, "equity": 0.20},
+      "equity_heavy": {"demand": 0.30, "access": 0.30, "equity": 0.40},
+      "no_demand": {"demand": 0.0, "access": 0.5833333333333334, "equity": 0.41666666666666663},
+      "no_access": {"demand": 0.6153846153846154, "access": 0.0, "equity": 0.3846153846153846},
+      "no_equity": {"demand": 0.5333333333333333, "access": 0.4666666666666667, "equity": 0.0}
+    },
+    "top_n": 25
+  }
+}

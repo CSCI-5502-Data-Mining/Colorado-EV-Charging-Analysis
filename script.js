@@ -2,9 +2,15 @@ const toggle = document.querySelector(".menu-toggle");
 const nav = document.querySelector(".nav-links");
 
 if (toggle && nav) {
-  toggle.addEventListener("click", () => {
-    const open = nav.classList.toggle("open");
+  const setOpen = (open) => {
+    nav.classList.toggle("open", open);
     toggle.setAttribute("aria-expanded", String(open));
+  };
+  toggle.addEventListener("click", () => setOpen(!nav.classList.contains("open")));
+  // Close the collapsed menu after choosing a link, or on Escape (focus returns to the toggle).
+  nav.addEventListener("click", (e) => { if (e.target.closest("a")) setOpen(false); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && nav.classList.contains("open")) { setOpen(false); toggle.focus(); }
   });
 }
 

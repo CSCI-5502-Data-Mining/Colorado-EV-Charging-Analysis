@@ -50,5 +50,5 @@ never selectable winners.
   evaluation metric.
 - Use a target-derived column as a feature (`ev_count` / `bev_count` /
   `phev_count`); every candidate passes the leakage guard before it runs.
-- Silently drop a hard geographic area or redraw the subgroup boundaries — the
+- Silently drop a hard geographic area or redraw the subgroup boundaries - the
   six equity subgroups are fixed in `modeling_common.SUBGROUP_SPECS`.

@@ -5,3 +5,10 @@ scikit-learn>=1.5,<1.7  # Milestone 3 modeling (regression + KMeans); supports P
 requests>=2.31,<3
 python-dotenv>=1.0,<2  # auto-load CENSUS_API_KEY from .env in src scripts
 pytest>=8,<9  # optional offline test runner (tests also run under unittest)
+# H3 site selection Phase 1 (geospatial). Upper bounds keep Python 3.9 support;
+# tested with geopandas 1.0.1, shapely 2.0.7, pyproj 3.6.1, pyogrio 0.11.1, h3 4.4.2
+geopandas>=1.0,<1.1
+shapely>=2.0,<2.1
+pyproj>=3.6,<3.7
+pyogrio>=0.10,<0.12
+h3>=4.1,<5  # H3 v4 API (h3shape_to_cells); v3 function names are not supported

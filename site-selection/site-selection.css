@@ -1,0 +1,97 @@
+/* Site-selection page. Builds on styles.css variables; scoped with the ss- prefix. */
+.ss-main { padding-bottom: 3rem; }
+.ss-intro { padding: 42px 0 18px; background: linear-gradient(145deg, #f4fbf8 0%, #eef4f9 100%); border-bottom: 1px solid var(--line); }
+.ss-title { font-size: clamp(2rem, 4.5vw, 3.2rem); margin: .2rem 0 .8rem; }
+.ss-lede { font-size: 1.08rem; color: var(--muted); max-width: 900px; }
+.ss-callout { margin: 1rem 0 .5rem; padding: .85rem 1rem; border-left: 4px solid #b45309; background: #fff7ed; border-radius: 8px; max-width: 980px; font-size: .97rem; }
+.ss-app { margin-top: 1.4rem; }
+.ss-controls { display: flex; flex-wrap: wrap; gap: .9rem 1.4rem; align-items: flex-end; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .9rem 1rem; }
+.ss-field { display: flex; flex-direction: column; font-size: .85rem; font-weight: 700; color: var(--muted); gap: .25rem; }
+.ss-field select, .ss-field input { font: inherit; font-weight: 400; color: var(--text); padding: .45rem .55rem; border: 1px solid var(--line); border-radius: 8px; background: #fff; min-width: 14rem; }
+.ss-toggles { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .3rem 1rem; font-size: .9rem; }
+.ss-toggles legend { font-size: .85rem; font-weight: 700; color: var(--muted); padding: 0; margin-bottom: .25rem; }
+.ss-toggles label { display: flex; align-items: center; gap: .35rem; }
+.ss-summary { display: flex; flex-wrap: wrap; gap: .6rem; margin: .9rem 0; }
+.ss-stat { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: .5rem .75rem; font-size: .88rem; line-height: 1.35; }
+.ss-stat b { display: block; font-size: 1.15rem; color: var(--text); }
+.ss-mapgrid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 1rem; }
+.ss-mapwrap { position: relative; }
+/* The sticky site header is 66-67 px tall. One scroll-padding on the page keeps every scroll target (map, details
+   panel, #ss-method, #ss-limits, scrollIntoView, nav anchors) clear of it; do not add per-element scroll-margin on top. */
+html { scroll-padding-top: 84px; }
+#ss-map { height: 640px; border: 1px solid var(--line); border-radius: 12px; background: #eef1f4; }
+.ss-panel:focus { outline: none; }
+.ss-jump, .ss-backmap { display: none; font: inherit; font-weight: 700; cursor: pointer; }
+.ss-jump { padding: .4rem .75rem; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--text); box-shadow: 0 1px 6px rgba(0,0,0,.25); }
+.ss-backmap { padding: .3rem .6rem; margin: 0 0 .5rem; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--text); }
+.ss-legend-note { margin: .25rem 0 .3rem; font-style: italic; color: var(--muted); }
+/* styles.css gives every table min-width: 860px and roomy padding; reset for this page's compact tables. */
+.ss-panel table, .ss-sens table, .ss-table { min-width: 0; }
+.ss-panel th, .ss-sens th, .ss-table th { background: transparent; font-size: inherit; }
+.ss-panel td, .ss-sens td, .ss-table td { font-size: inherit; }
+.ss-loading { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; gap: .7rem; background: rgba(255,255,255,.75); border-radius: 12px; z-index: 1000; font-weight: 700; }
+body[data-status="loading"] .ss-loading { display: flex; }
+.ss-spinner { width: 26px; height: 26px; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: ss-spin .9s linear infinite; }
+@keyframes ss-spin { to { transform: rotate(360deg); } }
+.ss-panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .9rem 1rem; max-height: 640px; overflow: auto; font-size: .9rem; line-height: 1.45; }
+.ss-panel-title { font-size: 1.15rem; margin: 0 0 .4rem; letter-spacing: 0; }
+.ss-panel h3 { font-size: .95rem; margin: .9rem 0 .3rem; }
+.ss-panel table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+.ss-panel td, .ss-panel th { border-bottom: 1px solid var(--line); padding: .25rem .3rem; text-align: left; vertical-align: top; }
+.ss-panel .ss-badge { display: inline-block; background: #7a0177; color: #fff; border-radius: 6px; padding: .05rem .45rem; font-weight: 700; }
+.ss-panel ul { padding-left: 1.1rem; margin: .3rem 0; }
+.ss-swatch { display: inline-block; width: .85em; height: .85em; border: 1px solid rgba(0,0,0,.25); border-radius: 2px; margin-right: .35em; vertical-align: -.08em; }
+.ss-exact { margin: .2rem 0 .5rem; padding: .3rem .5rem; background: var(--accent-soft); border-radius: 6px; }
+.ss-sensline { margin: .3rem 0; }
+.ss-sensbadge { display: inline-block; width: 1em; height: 1em; border: 1px solid rgba(0,0,0,.25); border-radius: 50%; vertical-align: -.15em; margin-right: .3em; }
+.ss-note { margin: .4rem 0; padding: .45rem .6rem; border-left: 3px solid #b45309; background: #fff7ed; border-radius: 6px; font-size: .86rem; }
+.ss-muted { color: var(--muted); }
+.ss-warn { color: #9a3412; }
+.ss-legend { background: rgba(255,255,255,.95); padding: .5rem .65rem; border-radius: 8px; box-shadow: 0 1px 6px rgba(0,0,0,.2); font-size: .8rem; line-height: 1.35; max-width: 230px; }
+.ss-legend h4 { margin: 0 0 .3rem; font-size: .82rem; }
+.ss-legend div { display: flex; align-items: center; gap: .4rem; }
+.ss-legend i { width: 14px; height: 12px; display: inline-block; border: 1px solid rgba(0,0,0,.15); flex: 0 0 auto; }
+.ss-legend i.ss-dot { border-radius: 50%; width: 11px; height: 11px; }
+.ss-tablewrap { margin-top: 1.4rem; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .9rem 1rem; }
+.ss-table-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: .6rem; }
+.ss-table-head h2 { font-size: 1.35rem; margin: 0; letter-spacing: 0; }
+.ss-table-tools { display: flex; gap: .8rem; flex-wrap: wrap; }
+.ss-search input { min-width: 18rem; }
+.ss-table-scroll { overflow-x: auto; margin-top: .6rem; }
+.ss-table { width: 100%; border-collapse: collapse; font-size: .86rem; font-variant-numeric: tabular-nums; }
+.ss-table th, .ss-table td { padding: .35rem .5rem; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.ss-table th:nth-child(2), .ss-table td:nth-child(2), .ss-table th:nth-child(9), .ss-table td:nth-child(9),
+.ss-table th:nth-child(11), .ss-table td:nth-child(11) { text-align: left; }
+.ss-table th button { all: unset; cursor: pointer; font-weight: 700; color: var(--text); }
+.ss-table th button:focus-visible { outline: 2px solid var(--accent); }
+.ss-table th[aria-sort="ascending"] button::after { content: " ▲"; font-size: .7em; }
+.ss-table th[aria-sort="descending"] button::after { content: " ▼"; font-size: .7em; }
+.ss-table tbody tr { cursor: pointer; }
+.ss-table tbody tr:hover, .ss-table tbody tr:focus { background: var(--accent-soft); outline: none; }
+.ss-table tbody tr.ss-selected { background: #fde7f3; }
+.ss-pager { display: flex; align-items: center; justify-content: flex-end; gap: .8rem; margin-top: .6rem; font-size: .88rem; }
+.ss-pager button { font: inherit; padding: .35rem .7rem; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: pointer; }
+.ss-pager button:disabled { opacity: .4; cursor: default; }
+.ss-sens { margin-top: 1.2rem; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: .9rem 1rem; overflow-x: auto; }
+.ss-sens h2 { font-size: 1.2rem; margin: 0 0 .4rem; letter-spacing: 0; }
+.ss-sens table { border-collapse: collapse; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.ss-sens th, .ss-sens td { padding: .3rem .55rem; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.ss-sens th:first-child, .ss-sens td:first-child { text-align: left; }
+.ss-text { margin-top: 2rem; max-width: 980px; }
+.ss-text h2 { font-size: 1.6rem; }
+.ss-text li { margin-bottom: .45rem; }
+.leaflet-container { font: inherit; }
+@media (max-width: 980px) {
+  .ss-mapgrid { grid-template-columns: 1fr; }
+  #ss-map { height: 62vh; min-height: 380px; }
+  .ss-panel { max-height: none; }
+  /* Single-column layout: the details panel sits below the map, so offer a jump there and back. */
+  #ss-map.ss-has-details .ss-jump { display: block; }
+  .ss-panel .ss-backmap { display: inline-block; }
+}
+@media (max-width: 600px) {
+  .ss-field select, .ss-field input, .ss-search input { min-width: 0; width: 100%; }
+  .ss-field { width: 100%; }
+  .ss-controls { padding: .75rem; }
+  .ss-legend { max-width: 170px; font-size: .74rem; }
+}
