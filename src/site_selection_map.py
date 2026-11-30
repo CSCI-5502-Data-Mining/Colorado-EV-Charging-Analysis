@@ -173,3 +173,142 @@ def shapely_union(geoms):
 def _box(ext):
     from shapely.geometry import box
     return box(ext[0], ext[2], ext[1], ext[3])
+
+
+DIST_BINS = [0, 0.5, 1, 2, 3, 5, 100]
+DIST_COLORS = ['#eff3ff', '#c6dbef', '#9ecae1', '#6baed6', '#3182bd', '#08519c']
+DIST_LABELS = ['< 0.5 km', '0.5-1 km', '1-2 km', '2-3 km', '3-5 km', '> 5 km']
+
+
+def draw_study_area(path, label, area, zctas, munis, cells, stations, blocks, rep):
+    """Three-panel H3 map for one study area (area geometry given in EPSG:5070).
+
+    (a) frozen M3 tiers of every intersecting ZCTA + municipal boundaries + H3
+    outlines; (b) 2020 block context + existing public stations (inside and
+    neighbouring); (c) H3 cells shaded by straight-line distance to the nearest
+    existing public station (descriptive, not a score).
+    """
+    import geopandas as gpd
+    apply_web_style()
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    a = gpd.GeoSeries([area], crs='EPSG:5070').to_crs(PLOT_CRS)
+    ag = a.iloc[0]
+    ext = _extent(ag, pad_frac=0.06, min_pad=1500)
+    dx, dy = ext[1] - ext[0], ext[3] - ext[2]
+    # Wide extents (e.g. Denver) get a 2x2 grid so each true-scale panel stays legible.
+    nrow, ncol = (1, 3) if dy / dx >= 0.8 else (2, 2)
+    pw = 23 / ncol - 0.6
+    ph = pw * dy / dx
+    fig, axes = plt.subplots(nrow, ncol, figsize=(23, nrow * (ph + 2.9) + 1.3))
+    axes = axes.ravel()
+    if len(axes) == 4:
+        axes[3].axis('off')
+        zi, sr, hh = rep['zctas_intersecting'], rep['stations'], rep['h3']
+        munis_txt = ', '.join(f'{m["municipality"]} {m["share_of_study_area"]:.0%}'
+                              for m in rep['municipalities_intersecting'] if m['share_of_study_area'] >= 0.005)
+        lines = [f'Definition: {rep["definition"]}',
+                 f'Municipal make-up (DOLA): {munis_txt}; unincorporated '
+                 f'{rep["unincorporated_share_of_study_area"]:.0%}.',
+                 f'Intersecting ZCTAs (non-sliver): {zi["non_sliver"]}; by frozen M3 tier: '
+                 + ', '.join(f'{k} {v}' for k, v in zi['by_tier_non_sliver'].items()) + '.',
+                 f'H3 cells: {hh["cells"]:,}; cover {hh["share_of_zcta_covered_by_cells"]:.1%} of the area.',
+                 f'Public stations inside: {sr["inside_study_area"]}; outside within 1 / 2 / 5 km: '
+                 f'{sr["stations_outside_within_1km"]} / {sr["stations_outside_within_2km"]} / '
+                 f'{sr["stations_outside_within_5km"]}.',
+                 f'Cells whose nearest station lies outside the study area: '
+                 f'{sr["cells_nearest_station_outside_study_area"]:,}.']
+        import textwrap
+        axes[3].text(0.02, 0.98, '\n\n'.join(textwrap.fill(t, 95) for t in lines), va='top', fontsize=12,
+                     transform=axes[3].transAxes)
+    below = dict(loc='upper center', bbox_to_anchor=(0.5, -0.01), ncol=2, framealpha=0.95)
+    zl = zctas.to_crs(PLOT_CRS)
+    ml = munis.to_crs(PLOT_CRS).cx[ext[0]:ext[1], ext[2]:ext[3]]
+    ce = cells.to_crs(PLOT_CRS)
+    st = stations.to_crs(PLOT_CRS).cx[ext[0]:ext[1], ext[2]:ext[3]]
+    bl = blocks.to_crs(PLOT_CRS).cx[ext[0]:ext[1], ext[2]:ext[3]]
+
+    # (a) tiers of all intersecting ZCTAs
+    ax = axes[0]
+    for t, c in TIER_COLORS.items():
+        part = zl[zl['tier_composite'] == t]
+        if len(part):
+            part.plot(ax=ax, color=c, edgecolor='white', linewidth=0.6)
+    nr = zl[zl['tier_composite'].isna()]
+    if len(nr):
+        nr.plot(ax=ax, facecolor='#f2f2f2', edgecolor='#999', hatch='//', linewidth=0.4)
+    ml.boundary.plot(ax=ax, color='#2b8cbe', linewidth=0.9, linestyle=(0, (4, 2)))
+    ce.boundary.plot(ax=ax, color='#444', linewidth=0.15, alpha=0.6)
+    a.boundary.plot(ax=ax, color='black', linewidth=2.4)
+    box = _box(ext)
+    for r in zl.itertuples():
+        if getattr(r, 'sliver_overlap', False):
+            continue
+        inside = r.geometry.intersection(ag)
+        p = (inside if inside.area >= 1e6 else r.geometry.intersection(box)).representative_point()
+        t = 'NR' if r.tier_composite != r.tier_composite else f'T{int(r.tier_composite)}'
+        ax.annotate(f'{r.zcta}\n{t}', (p.x, p.y), ha='center', va='center', fontsize=9,
+                    weight='bold' if getattr(r, 'is_anchor', False) else 'normal',
+                    bbox=dict(boxstyle='round,pad=0.12', fc='white', alpha=0.7, lw=0))
+    ax.set_title('(a) Frozen M3 composite tier of every intersecting ZCTA')
+    ax.legend(handles=[Patch(color=c, label=f'Tier {t}') for t, c in TIER_COLORS.items()] +
+              [Patch(facecolor='#f2f2f2', edgecolor='#999', hatch='//', label='not ranked (NR)'),
+               Line2D([], [], color='black', lw=2.4, label='study area'),
+               Line2D([], [], color='#2b8cbe', lw=0.9, ls=(0, (4, 2)), label='municipal boundary (DOLA)'),
+               Line2D([], [], color='#444', lw=0.6, label='H3 res-9 cell')],
+              fontsize=10, **below)
+
+    # (b) block context + stations
+    ax = axes[1]
+    cmap = ListedColormap(DENSITY_COLORS)
+    bl.plot(ax=ax, column='occupied_units_per_land_km2', cmap=cmap, norm=BoundaryNorm(DENSITY_BINS, cmap.N),
+            edgecolor='none', missing_kwds={'color': '#e8f1fa'})
+    zl.boundary.plot(ax=ax, color='#777', linewidth=0.6)
+    ce.boundary.plot(ax=ax, color='#3182bd', linewidth=0.2, alpha=0.7)
+    a.boundary.plot(ax=ax, color='black', linewidth=2.4)
+    _stations(ax, st, ext)
+    sr = rep['stations']
+    ax.set_title(f'(b) 2020 block context and existing public stations\n{sr["inside_study_area"]} inside; '
+                 f'{sr["stations_outside_within_2km"]} within 2 km outside', fontsize=13)
+    ax.legend(handles=[Patch(facecolor=c, edgecolor='#999', label=f'{lab} occ. units/km2')
+                       for c, lab in zip(DENSITY_COLORS, DENSITY_LABELS)] +
+              [Line2D([], [], marker='o', color='w', markerfacecolor='#1b9e77', markeredgecolor='k', ms=8,
+                      label='Level 2 only'),
+               Line2D([], [], marker='^', color='w', markerfacecolor='#d95f02', markeredgecolor='k', ms=10,
+                      label='with DC fast')],
+              fontsize=10, title='PL 94-171 H1_002N; AFDC', title_fontsize=10, **below)
+
+    # (c) straight-line distance to nearest station
+    ax = axes[2]
+    dmap = ListedColormap(DIST_COLORS)
+    ce.plot(ax=ax, column='nearest_any_km', cmap=dmap, norm=BoundaryNorm(DIST_BINS, dmap.N), edgecolor='white',
+            linewidth=0.1)
+    ml.boundary.plot(ax=ax, color='#2b8cbe', linewidth=0.8, linestyle=(0, (4, 2)))
+    a.boundary.plot(ax=ax, color='black', linewidth=2.4)
+    _stations(ax, st, ext)
+    nk = sr['nearest_any_km']
+    ax.set_title(f'(c) Straight-line distance, cell centre to nearest public station\nmedian {nk["median"]:.2f} km, '
+                 f'max {nk["max"]:.2f} km (descriptive, not a score)', fontsize=13)
+    ax.legend(handles=[Patch(facecolor=c, edgecolor='#999', label=lab) for c, lab in zip(DIST_COLORS, DIST_LABELS)],
+              fontsize=10, title='nearest station (any type)', title_fontsize=10, **{**below, 'ncol': 3})
+
+    for ax in axes[:3]:
+        ax.set_xlim(ext[0], ext[1])
+        ax.set_ylim(ext[2], ext[3])
+        ax.set_xticks([])
+        ax.set_yticks([])
+        ax.set_aspect('equal')
+    h = rep['h3']
+    fig.suptitle(f'{label}: {rep["geometry"]["area_km2"]:.1f} km2, {h["cells"]:,} H3 res-9 cells, '
+                 f'{rep["zctas_intersecting"]["non_sliver"]} intersecting ZCTAs', fontsize=17)
+    fig.text(0.5, 0.006, 'H3 cells are analysis units, not buildable sites. No household counts are allocated to cells. '
+             'Stations: AFDC 2026-10-15 snapshot (public, existing, electric), incl. stations outside the study area. '
+             'Distances are straight-line, not drive time. No grid-capacity information.',
+             ha='center', fontsize=10.5)
+    # Explicit margins (tight_layout cannot place legends anchored below the axes): ~1.9 in under
+    # each panel row for its legend, 0.4 in for the footer, ~1.1 in for titles.
+    H = fig.get_figheight()
+    fig.subplots_adjust(left=0.008, right=0.992, top=1 - 1.1 / H, bottom=2.1 / H, wspace=0.03,
+                        hspace=(2.0 + 0.9) / ph if nrow > 1 else 0.2)
+    fig.savefig(path, dpi=150)
+    plt.close(fig)

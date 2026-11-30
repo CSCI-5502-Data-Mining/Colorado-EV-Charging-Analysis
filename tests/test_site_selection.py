@@ -539,3 +539,206 @@ class PilotOutputTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+# --------------------------------------------------------------------------
+# Study-area extension (Boulder / Denver)
+# --------------------------------------------------------------------------
+import tempfile  # noqa: E402
+
+from shapely.geometry import MultiPolygon  # noqa: E402
+
+
+def write_munis(features):
+    """Write a tiny DOLA-like GeoJSON (city code + first_city) to a temp file."""
+    d = tempfile.mkdtemp()
+    p = Path(d) / 'munis.geojson'
+    gpd.GeoDataFrame({'city': [f[0] for f in features], 'first_city': [f[1] for f in features]},
+                     geometry=[f[2] for f in features], crs=4326).to_file(p, driver='GeoJSON')
+    return p
+
+
+class StudyAreaConfigTests(unittest.TestCase):
+    def test_repo_config_is_valid(self):
+        cfg = sg.load_study_config()
+        self.assertEqual(set(cfg['study_areas']), {'boulder', 'denver'})
+        self.assertEqual(cfg['comparison_zctas'], {'80835': 'rural_comparison', '80840': 'special_use_qa'})
+        self.assertEqual(cfg['study_areas']['denver']['anchor_zctas'], ['80236', '80220', '80231', '80235'])
+
+    def test_invalid_specs_rejected(self):
+        base = json.loads(sg.STUDY_CONFIG_PATH.read_text())
+        bad_specs = [{'method': 'buffer'}, {'method': 'municipality'},
+                     {'method': 'anchor_hull', 'anchor_zctas': ['80236']},
+                     {'method': 'anchor_hull', 'anchor_zctas': ['80236', 80220]},
+                     {'method': 'municipality', 'municipality': 'Boulder', 'place_fips': '7850'}]
+        for spec in bad_specs:
+            cfg = {**base, 'study_areas': {'x': {'label': 'x', **spec}}}
+            with tempfile.TemporaryDirectory() as d:
+                p = Path(d) / 'c.json'
+                p.write_text(json.dumps(cfg))
+                with self.assertRaises(ValueError, msg=str(spec)):
+                    sg.load_study_config(p)
+        cfg = {**base, 'comparison_zctas': {'80835': 'candidate'}}
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / 'c.json'
+            p.write_text(json.dumps(cfg))
+            with self.assertRaisesRegex(ValueError, 'role'):
+                sg.load_study_config(p)
+
+
+class MunicipalBoundaryTests(unittest.TestCase):
+    def test_nested_shell_enclave_is_excluded_not_absorbed(self):
+        city = box(-105.0, 40.0, -104.9, 40.1)
+        enclave = box(-104.97, 40.03, -104.93, 40.07)
+        nested = MultiPolygon([city, enclave])            # DOLA-style nested shells
+        self.assertFalse(nested.is_valid)
+        munis, repaired = sg.load_municipalities(write_munis([('20000', 'Denver', nested)]))
+        self.assertEqual(repaired, ['20000'])
+        g = munis.geometry.iloc[0]
+        self.assertTrue(g.is_valid)
+        self.assertFalse(g.contains(Point(-104.95, 40.05)))   # enclave stays outside the city
+        self.assertTrue(g.contains(Point(-104.99, 40.01)))
+        area = gpd.GeoSeries([g], crs=4326).to_crs(5070).area.iloc[0]
+        expect = gpd.GeoSeries([city.difference(enclave)], crs=4326).to_crs(5070).area.iloc[0]
+        self.assertAlmostEqual(area / expect, 1.0, places=6)
+
+    def test_selection_by_place_code_and_name_checks(self):
+        p = write_munis([('03782', 'Hudson', box(-104.7, 40.0, -104.69, 40.01)),
+                         ('37820', 'Hudson', box(-104.66, 40.0, -104.6, 40.05)),
+                         ('07850', 'Boulder', box(-105.3, 40.0, -105.2, 40.1))])
+        munis, _ = sg.load_municipalities(p)
+        self.assertEqual(sg.duplicate_municipal_names(munis), {'Hudson': ['03782', '37820']})
+        with self.assertRaisesRegex(ValueError, 'matched 2'):
+            sg.municipal_study_area(munis, 'Hudson')
+        self.assertTrue(sg.municipal_study_area(munis, 'Hudson', '37820').equals(box(-104.66, 40.0, -104.6, 40.05)))
+        with self.assertRaisesRegex(ValueError, 'not'):
+            sg.municipal_study_area(munis, 'Denver', '07850')
+        with self.assertRaisesRegex(ValueError, 'matched 0'):
+            sg.municipal_study_area(munis, 'Boulder', '99999')
+
+    def test_duplicate_place_codes_raise(self):
+        p = write_munis([('07850', 'Boulder', box(0, 0, 1, 1)), ('07850', 'Boulder', box(2, 0, 3, 1))])
+        with self.assertRaisesRegex(ValueError, 'Duplicate municipal place codes'):
+            sg.load_municipalities(p)
+
+    def test_municipal_composition_sums_to_one_with_unincorporated(self):
+        z = squares()
+        city = gpd.GeoDataFrame({'municipality': ['Town']},
+                                geometry=[box(X0, Y0, X0 + 4500, Y0 + 3000)], crs=26913)  # all of A, half of B
+        comp = sg.municipal_composition(z, 'zcta', city, 'EPSG:5070')
+        tot = comp.groupby('zcta')['share'].sum()
+        self.assertTrue(np.allclose(tot.to_numpy(), 1.0, atol=1e-6))
+        b = comp[comp['zcta'] == '80002'].set_index('municipality')['share']
+        self.assertAlmostEqual(b['Town'], 0.5, places=3)
+        self.assertAlmostEqual(b['unincorporated'], 0.5, places=3)
+        self.assertEqual(list(comp.loc[comp['zcta'] == '80003', 'municipality']), ['unincorporated'])
+
+
+class AnchorHullTests(unittest.TestCase):
+    def setUp(self):
+        # A and C are separated by B; anchors A and C must still yield one connected extent.
+        self.z = squares()
+
+    def test_hull_is_connected_and_contains_anchors(self):
+        hull = sg.anchor_hull_study_area(self.z, ['80001', '80003'], 'EPSG:5070')
+        self.assertEqual(hull.geom_type, 'Polygon')
+        za = self.z.to_crs(5070).set_index('zcta').geometry
+        for code in ('80001', '80002', '80003'):
+            self.assertAlmostEqual(za[code].intersection(hull).area / za[code].area, 1.0, places=6)
+
+    def test_clip_and_missing_anchor(self):
+        clip = gpd.GeoSeries([box(X0, Y0, X0 + 6000, Y0 + 3000)], crs=26913).to_crs(4326).iloc[0]
+        hull = sg.anchor_hull_study_area(self.z, ['80001', '80003'], 'EPSG:5070', clip, 'EPSG:4326')
+        self.assertAlmostEqual(hull.area / 18e6, 1.0, delta=0.002)
+        with self.assertRaisesRegex(ValueError, '80999'):
+            sg.anchor_hull_study_area(self.z, ['80001', '80999'], 'EPSG:5070')
+
+    def test_intersections_report_shares(self):
+        area = gpd.GeoSeries([box(X0 + 1500, Y0, X0 + 4500, Y0 + 3000)], crs=26913).to_crs(5070).iloc[0]
+        zi = sg.polygon_intersections(area, self.z, 'zcta', 'EPSG:5070').set_index('zcta')
+        self.assertEqual(sorted(zi.index), ['80001', '80002'])
+        self.assertAlmostEqual(zi.loc['80001', 'share_of_feature'], 0.5, places=3)
+        # The test boxes reach EPSG:5070 by different routes (UTM vs NAD83), so edges differ by ~mm.
+        self.assertAlmostEqual(zi['share_of_study_area'].sum(), 1.0, places=4)
+
+    def test_area_cells_and_lookup_without_source_zcta(self):
+        area = sg.anchor_hull_study_area(self.z, ['80001', '80002'], 'EPSG:5070')
+        a4 = gpd.GeoSeries([area], crs=5070).to_crs(4326).iloc[0]
+        cells = sg.build_area_cells(a4, 'test', 9)
+        self.assertFalse(cells['h3_index'].duplicated().any())
+        self.assertTrue(all(a4.covers(Point(x, y)) for x, y in zip(cells['center_lon'], cells['center_lat'])))
+        lk = sg.build_cell_zcta_lookup(cells, self.z, source_col=None)
+        self.assertNotIn('source_zcta', lk.columns)
+        self.assertTrue((lk.groupby('h3_index')['center_in_zcta'].sum() == 1).all())
+        s = sg.summarize_lookup(lk, flag_col='center_in_zcta', share_name='share_in_center_zcta')
+        self.assertTrue(s['share_in_center_zcta'].between(0, 1 + 1e-6).all())
+        self.assertFalse({c.lower() for c in cells.columns} & set(sg.FORBIDDEN_CELL_COLUMNS))
+
+    def test_neighbouring_stations_counted_for_study_area(self):
+        area = gpd.GeoDataFrame({'study_area': ['t']}, geometry=[box(X0, Y0, X0 + 3000, Y0 + 3000)], crs=26913)
+        st = stations_at([(X0 + 1500, Y0 + 1500), (X0 + 3800, Y0 + 1500)], ['1', '2'], zctas=self.z)
+        p = sg.station_proximity(area, st, [1000], 'EPSG:26913', id_col='study_area').iloc[0]
+        self.assertEqual((p['stations_inside_polygon'], p['stations_outside_within_1km']), (1, 1))
+
+
+STUDY_OUT = {a: OUT / a for a in ('boulder', 'denver')}
+
+
+@unittest.skipUnless(all((p / 'coverage_report_r9.json').exists() for p in STUDY_OUT.values()),
+                     'study-area outputs not generated')
+class StudyAreaOutputTests(unittest.TestCase):
+    def load(self, a):
+        return (json.loads((STUDY_OUT[a] / 'coverage_report_r9.json').read_text()),
+                gpd.read_file(STUDY_OUT[a] / 'study_area_boundary.geojson').geometry.iloc[0],
+                gpd.read_file(STUDY_OUT[a] / 'h3_cells_r9.geojson'),
+                pd.read_csv(STUDY_OUT[a] / 'zctas_intersecting.csv', dtype={'zcta': str}))
+
+    def test_geometry_cells_and_coverage(self):
+        for a in STUDY_OUT:
+            rep, area, cells, zi = self.load(a)
+            self.assertTrue(area.is_valid, a)
+            self.assertTrue(cells.is_valid.all(), a)
+            self.assertFalse(cells['h3_index'].duplicated().any(), a)
+            self.assertTrue(all(h3.get_resolution(c) == 9 for c in cells['h3_index']), a)
+            self.assertTrue(all(area.covers(Point(x, y)) for x, y in zip(cells['center_lon'], cells['center_lat'])), a)
+            self.assertFalse({c.lower() for c in cells.columns} & set(sg.FORBIDDEN_CELL_COLUMNS), a)
+            self.assertGreater(rep['h3']['share_of_zcta_covered_by_cells'], 0.93, a)
+            self.assertTrue(set(cells['center_zcta']) <= set(zi['zcta']), a)
+            self.assertEqual(rep['shared']['comparison_matches_pilot_summary'], True)
+            self.assertEqual(rep['shared']['frozen_inputs_unchanged']['data/processed/need_ranking.csv'],
+                             FROZEN_NEED_RANKING_SHA256)
+
+    def test_boulder_is_the_official_municipal_boundary(self):
+        rep, area, _, zi = self.load('boulder')
+        m = pd.DataFrame(rep['municipalities_intersecting']).set_index('municipality')
+        self.assertAlmostEqual(m.loc['Boulder', 'share_of_study_area'], 1.0, places=3)
+        self.assertGreater(rep['vintage_check_tiger2020_place']['intersection_over_union'], 0.95)
+
+    def test_denver_includes_all_tiers_and_anchors(self):
+        rep, _, cells, zi = self.load('denver')
+        real = zi[~zi['sliver_overlap']]
+        self.assertGreater(set(real['tier_composite'].dropna().astype(int)), {1})
+        anchors = zi[zi['is_anchor']].set_index('zcta')
+        self.assertEqual(sorted(anchors.index), ['80220', '80231', '80235', '80236'])
+        self.assertTrue((anchors['share_of_feature'] > 0.999).all())
+        self.assertGreater(len({m['municipality'] for m in rep['municipalities_intersecting']}), 1)
+        rk = sg.read_need_ranking().astype({'zcta': str}).set_index('zcta')
+        z = zi[zi['in_need_ranking']].set_index('zcta')
+        self.assertTrue((rk.loc[z.index, 'tier_composite'].to_numpy() == z['tier_composite'].to_numpy()).all())
+
+    def test_station_layers_use_real_coordinates_and_include_neighbours(self):
+        from pyproj import Geod
+        g = Geod(ellps='WGS84')
+        for a in STUDY_OUT:
+            rep, _, cells, _ = self.load(a)
+            st = gpd.read_file(STUDY_OUT[a] / 'public_stations.geojson').set_index('station_id')
+            self.assertFalse(st.index.duplicated().any(), a)
+            self.assertGreater((~st['inside_study_area']).sum(), 0, a)
+            self.assertLess(float(np.abs(st.geometry.x - st['longitude']).max()), 1e-6, a)
+            near = cells.dropna(subset=['nearest_any_station_id']).iloc[::50]
+            far = near[~near['nearest_any_station_id'].isin(st.index)]
+            self.assertTrue(far.empty, f'{a}: nearest station missing from layer')
+            _, _, d = g.inv(near['center_lon'].to_numpy(), near['center_lat'].to_numpy(),
+                            st.loc[near['nearest_any_station_id'], 'longitude'].to_numpy(),
+                            st.loc[near['nearest_any_station_id'], 'latitude'].to_numpy())
+            self.assertLess(float(np.abs(d / 1000 - near['nearest_any_km'].to_numpy()).max()), 0.001, a)

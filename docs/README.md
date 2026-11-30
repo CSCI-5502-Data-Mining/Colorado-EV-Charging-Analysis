@@ -18,3 +18,4 @@ The reproducible pipeline that generates the processed dataset and the five figu
 - `provenance.csv` now also lists the four Phase 1 Census sources: TIGER/Line 2020 ZCTA5 and Colorado blocks, 2020 PL 94-171 block occupancy, and 2020 DHC ZCTA housing.
 - `limitations.md` items 11-17 cover Phase 1 limits: hexagons are not sites, no H3 household estimates, centre-containment edge effects, straight-line access, mailing ZIP vs polygon, 2020 disclosure-avoidance noise, the 80840 special-use case, and no utility data.
 - The data-quality and coverage report is generated at `data/processed/site_selection/pilot_qa_report_r9.md`.
+- Study-area extension (Boulder citywide, Denver expanded urban pilot): reports at `data/processed/site_selection/{boulder,denver}/coverage_report_r9.md`. `provenance.csv` adds the TIGER 2020 places and the DOLA municipal-boundary snapshot, and `limitations.md` items 18-21 cover the study-area definitions.

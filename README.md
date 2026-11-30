@@ -210,6 +210,21 @@ Outputs in `data/processed/site_selection/` (field definitions in [`docs/site_se
 - `zcta_need_ranking_join_audit.csv`: 418 of 418 ranked ZCTAs matched to 2020 polygons. The 19 Milestone 3 codes with no 2020 ZCTA (PO-box/unique ZIPs) are all unranked.
 - `figures/16_site_selection_pilot_map.png`: frozen tiers, H3 cells, block context, and public stations for each pilot
 
+### Study-area extension: Boulder and Denver
+
+`src/site_selection_study_areas.py` extends the same pipeline (same helpers, H3 res 9, centre containment, CRS, frozen AFDC snapshot, 2020 blocks) to study areas defined in [`config/site_selection_study_areas.json`](config/site_selection_study_areas.json):
+
+- **Boulder citywide:** the official State of Colorado (DOLA) municipal boundary, selected by place code 07850. This is 72.5 km2 in 6 parts with 33 enclave holes. It is checked against the TIGER/Line 2020 place (intersection over union 0.971).
+- **Denver expanded urban pilot:** the convex hull of the 2020 polygons of anchor ZCTAs 80236, 80220, 80231 and 80235. This is one connected 174.3 km2 extent containing all four anchors in full. Its make-up is measured rather than assumed: 70% Denver, the rest in seven other municipalities plus 9% unincorporated, across 27 ZCTAs in tiers 1-4.
+- Every ZCTA that intersects a study area is reported with its frozen Milestone 3 tier (all tiers, plus unranked codes). Stations outside the study area count toward every distance. 80835 (rural comparison) and 80840 (special-use QA) are recomputed with the same functions and checked against the committed pilot summary.
+
+```bash
+python src/fetch_site_selection_sources.py     # adds TIGER 2020 places + a DOLA boundary snapshot (no key needed)
+python src/site_selection_study_areas.py       # all study areas; --area boulder for one
+```
+
+Outputs go to `data/processed/site_selection/{boulder,denver}/`: `study_area_boundary.geojson`, `zctas_intersecting.csv/.gpkg`, `zcta_municipal_composition.csv`, `h3_cells_r9.geojson`, `h3_zcta_lookup_r9.csv`, `public_stations.geojson` (stations within 10 km, inside and neighbouring), `census_blocks_2020.gpkg`, and `coverage_report_r9.md/.json`. The maps are `figures/17_site_selection_boulder_map.png` and `figures/18_site_selection_denver_map.png`. Household allocation, road-network access, and site scoring remain Phase 2 work (limitations 18-21).
+
 The full 418-ZCTA polygon join (`data/interim/site_selection/zcta_need_ranking_2020.gpkg`, ~15 MB) and resolution-10 outputs are regenerated locally and not committed. Phase 1 limitations are items 11-17 in [`docs/limitations.md`](docs/limitations.md). In short, hexagons are not buildable sites, distances are straight-line, 2020 block counts carry disclosure-avoidance noise, EV registrations are not utilization, and no grid-capacity data are used.
 
 ## Repository structure
@@ -220,9 +235,9 @@ The full 418-ZCTA polygon join (`data/interim/site_selection/zcta_need_ranking_2
 ├── styles.css
 ├── script.js
 ├── requirements.txt    # Python dependencies
-├── config/             # site_selection_pilot.json (H3 Phase 1 pilot ZCTAs, resolution, CRS)
+├── config/             # site_selection_pilot.json + site_selection_study_areas.json (H3 Phase 1)
 ├── data/               # acquisition instructions + processed outputs (raw gitignored)
-│   └── processed/site_selection/  # H3 Phase 1 pilot layers + QA report
+│   └── processed/site_selection/  # H3 Phase 1 pilot layers + QA report; boulder/, denver/ study areas
 ├── notebooks/          # cleaning_and_preprocessing.ipynb (narrative)
 ├── src/                # pipelines; site_selection_*.py + fetch_site_selection_sources.py for H3 Phase 1
 ├── tests/              # offline cleaning-rule checks

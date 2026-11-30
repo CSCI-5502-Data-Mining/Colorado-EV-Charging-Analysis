@@ -14,6 +14,11 @@ Downloads (all U.S. Census Bureau, public domain) into data/raw/geo/
   4. 2020 Census DHC, ZCTA level (national), for cross-checking block sums:
      P1_001N, H1_001N, H3_001N, H3_002N (occupied), H3_003N (vacant).
        https://api.census.gov/data/2020/dec/dhc
+  5. TIGER/Line 2020 places for Colorado (2020-vintage municipal cross-check):
+       https://www2.census.gov/geo/tiger/TIGER2020/PLACE/tl_2020_08_place.zip
+  6. Official current municipal boundaries, State of Colorado DOLA (snapshot of
+     a live ArcGIS feature service; no key needed; refreshed only with --force):
+       DOLA Municipalities (Boundaries Dissolved), Colorado Geospatial Portal
 
 Note: H1_002N ("Occupied") is a PL 94-171 variable. In the DHC product the
 same concept is H3_002N (DHC H1 is "Housing Units" with only H1_001N).
@@ -64,7 +69,21 @@ TIGER_FILES = {
         'file': 'tl_2020_08_tabblock20.zip',
         'description': 'TIGER/Line 2020 tabulation blocks, Colorado (with POP20/HOUSING20)',
     },
+    'tiger_place_co_2020': {
+        'url': 'https://www2.census.gov/geo/tiger/TIGER2020/PLACE/tl_2020_08_place.zip',
+        'file': 'tl_2020_08_place.zip',
+        'description': 'TIGER/Line 2020 places, Colorado (2020 vintage cross-check for municipal boundaries)',
+    },
 }
+# Official current municipal boundaries: State of Colorado, Department of Local
+# Affairs (DOLA), published via the Colorado Geospatial Portal. A live service,
+# so the pipeline reads a frozen local snapshot (refresh only with --force).
+DOLA_URL = ('https://services3.arcgis.com/DgjqnJA1rgO92Soi/arcgis/rest/services/'
+            'DOLA_Municipalities_(Boundaries_Dissolved)/FeatureServer/0')
+DOLA_ITEM = 'https://geodata.colorado.gov/datasets/5649cd197e1f485595d20929487cf82f_0'
+DOLA_FILE = 'dola_municipalities.geojson'
+DOLA_TERMS = ('State of Colorado (DOLA) open data, provided without warranty of completeness, accuracy, '
+              'or timeliness and subject to change (Colorado Geospatial Portal terms). Attribute DOLA.')
 PL_URL = 'https://api.census.gov/data/2020/dec/pl'
 PL_VARS = ['P1_001N', 'H1_001N', 'H1_002N', 'H1_003N']
 PL_FILE = 'pl_2020_block_co.csv'
@@ -178,6 +197,45 @@ def fetch_dhc_zcta(key: str, dest: Path) -> dict:
             'file': f'data/raw/geo/{dest.name}', 'sha256': sha256_file(dest)}
 
 
+def _get_json(url: str, params: dict) -> dict:
+    try:
+        r = requests.get(url, params=params, timeout=300)
+    except requests.exceptions.RequestException as exc:
+        raise RuntimeError(f'Request to {url} failed: {type(exc).__name__}') from None
+    if r.status_code != 200:
+        raise RuntimeError(f'Request to {url} failed with HTTP {r.status_code}.')
+    j = r.json()
+    if 'error' in j:
+        raise RuntimeError(f'Service error from {url}: {j["error"].get("message")}')
+    return j
+
+
+def fetch_dola_municipalities(dest: Path) -> dict:
+    """Snapshot every DOLA municipality polygon (EPSG:4326 GeoJSON), paging by OBJECTID."""
+    meta = _get_json(DOLA_URL, {'f': 'json'})
+    count = _get_json(DOLA_URL + '/query', {'where': '1=1', 'returnCountOnly': 'true', 'f': 'json'})['count']
+    page, feats = int(meta.get('maxRecordCount', 1000)), []
+    while len(feats) < count:
+        j = _get_json(DOLA_URL + '/query', {'where': '1=1', 'outFields': 'city,first_city', 'outSR': 4326,
+                                            'orderByFields': 'OBJECTID', 'resultOffset': len(feats),
+                                            'resultRecordCount': page, 'f': 'geojson'})
+        if not j.get('features'):
+            break
+        feats.extend(j['features'])
+    if len(feats) != count:
+        raise RuntimeError(f'DOLA snapshot incomplete: {len(feats)} of {count} features.')
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(json.dumps({'type': 'FeatureCollection', 'features': feats}, separators=(',', ':')))
+    edit = (meta.get('editingInfo') or {}).get('lastEditDate')
+    return {'api': DOLA_URL, 'item': DOLA_ITEM, 'product': 'DOLA Municipalities (Boundaries Dissolved)',
+            'publisher': 'State of Colorado, Department of Local Affairs (DOLA)', 'features': len(feats),
+            'service_last_edit_utc': (datetime.fromtimestamp(edit / 1000, timezone.utc).isoformat(timespec='seconds')
+                                      if edit else None),
+            'request': 'where=1=1, outFields=city,first_city, outSR=4326, f=geojson',
+            'file': f'data/raw/geo/{dest.name}', 'bytes': dest.stat().st_size, 'sha256': sha256_file(dest),
+            'terms': DOLA_TERMS}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     p.add_argument('--force', action='store_true', help='re-download files that already exist')
@@ -198,6 +256,13 @@ def main():
                                 and prior.get('retrieved_utc')
                                 else datetime.now(timezone.utc).isoformat(timespec='seconds'))
         prov['sources'][name] = rec
+
+    dola_dest = RAW_GEO / DOLA_FILE
+    if args.force or not dola_dest.exists() or 'dola_municipalities' not in prov['sources']:
+        print('DOLA municipal boundaries snapshot ...')
+        rec = fetch_dola_municipalities(dola_dest)
+        rec['retrieved_utc'] = datetime.now(timezone.utc).isoformat(timespec='seconds')
+        prov['sources']['dola_municipalities'] = rec
 
     if not args.skip_api:
         key = os.environ.get('CENSUS_API_KEY')

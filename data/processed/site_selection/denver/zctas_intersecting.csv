@@ -1,0 +1,31 @@
+zcta,feature_km2,overlap_km2,share_of_feature,share_of_study_area,sliver_overlap,tier_composite,rank_composite,score_composite,tier_baseline,special_use_flag,acs2024_households_m3,in_need_ranking,m3_not_rankable,is_anchor,municipalities,occupied_units_in_study_area_blocks
+80210,15.821,15.821,1.0,0.0908,False,1,37.0,0.6134412470023982,2,False,17713.0,True,False,False,Denver 100%,16926.0
+80220,13.3923,13.3923,1.0,0.0768,False,1,10.0,0.6687769784172662,2,False,16930.0,True,False,True,Denver 100%,16489.0
+80110,16.9172,13.068,0.7725,0.075,False,3,220.0,0.5001318944844124,3,False,10306.0,True,False,False,Englewood 60%; Sheridan 33%; unincorporated 3%; Denver 3%,6983.0
+80231,12.6437,12.6437,1.0,0.0725,False,1,11.0,0.6675659472422062,1,False,16395.0,True,False,True,Denver 58%; unincorporated 41%; Aurora 1%,17090.0
+80223,13.806,11.3792,0.8242,0.0653,False,3,242.0,0.4869304556354916,4,False,8907.0,True,False,False,Denver 100%,7063.0
+80227,29.0058,10.7513,0.3707,0.0617,False,2,87.0,0.5749640287769784,2,False,15589.0,True,False,False,Lakewood 77%; Denver 14%; unincorporated 9%,9007.0
+80219,19.3355,10.5535,0.5458,0.0606,False,2,95.0,0.572601918465228,2,False,21322.0,True,False,False,Denver 100%,10325.0
+80113,20.0457,10.2402,0.5108,0.0588,False,1,28.0,0.625959232613909,2,False,11077.0,True,False,False,Cherry Hills Village 66%; Englewood 33%; unincorporated 1%,8034.0
+80222,9.9063,9.9063,1.0,0.0568,False,1,35.0,0.6171103117505996,2,False,11458.0,True,False,False,Denver 85%; unincorporated 15%,10675.0
+80209,9.1266,9.1266,1.0,0.0524,False,1,44.0,0.6046882494004796,2,False,15251.0,True,False,False,Denver 100%,14656.0
+80235,8.8482,8.8482,1.0,0.0508,False,1,12.0,0.6647721822541968,1,False,4033.0,True,False,True,unincorporated 52%; Denver 25%; Lakewood 23%,3882.0
+80224,8.4915,8.4915,1.0,0.0487,False,1,40.0,0.6069184652278178,2,False,8683.0,True,False,False,Denver 98%; unincorporated 2%,8450.0
+80236,8.319,8.319,1.0,0.0477,False,1,7.0,0.6920023980815349,1,False,6185.0,True,False,True,Denver 96%; Sheridan 4%,6043.0
+80230,7.1348,6.188,0.8673,0.0355,False,1,65.0,0.5918105515587531,3,False,5455.0,True,False,False,Denver 91%; Aurora 9%,3905.0
+80247,7.5444,6.1451,0.8145,0.0353,False,1,22.0,0.6328057553956835,1,False,14919.0,True,False,False,Denver 54%; Aurora 23%; unincorporated 23%,11932.0
+80206,6.4168,5.4664,0.8519,0.0314,False,1,74.0,0.5833093525179857,3,False,14064.0,True,False,False,Denver 100%,10356.0
+80246,4.3343,4.3343,1.0,0.0249,False,3,184.0,0.523453237410072,4,False,7666.0,True,False,False,Denver 66%; Glendale 34%,7432.0
+80123,35.4856,3.4868,0.0983,0.02,False,3,176.0,0.5308752997601919,2,False,19270.0,True,False,False,unincorporated 42%; Denver 24%; Littleton 15%; Columbine Valley 7%; Bow Mar 6%; Lakewood 5%,1072.0
+80237,9.4027,2.1923,0.2332,0.0126,False,3,186.0,0.5206954436450839,4,False,12007.0,True,False,False,Denver 100%,1820.0
+80218,4.0993,1.987,0.4847,0.0114,False,1,19.0,0.6378657074340528,2,False,12534.0,True,False,False,Denver 100%,3202.0
+80203,2.8302,0.7594,0.2683,0.0044,False,4,303.0,0.4472541966426858,4,False,15936.0,True,False,False,Denver 100%,2786.0
+80232,10.5046,0.3125,0.0297,0.0018,False,1,26.0,0.6286930455635492,1,False,9619.0,True,False,False,Lakewood 87%; unincorporated 12%; Denver 1%,86.0
+80010,13.3134,0.2653,0.0199,0.0015,False,1,27.0,0.6271103117505996,1,False,14357.0,True,False,False,Aurora 100%,327.0
+80127,173.1954,0.1903,0.0011,0.0011,False,3,203.0,0.5114268585131895,2,False,17140.0,True,False,False,unincorporated 99%; Littleton 1%,10.0
+80014,18.5552,0.1392,0.0075,0.0008,False,2,119.0,0.5598920863309353,3,False,18760.0,True,False,False,Aurora 89%; Denver 10%; unincorporated 1%,1.0
+80207,10.152,0.1126,0.0111,0.0006,False,2,124.0,0.5580815347721823,2,False,8799.0,True,False,False,Denver 100%,18.0
+80205,12.1521,0.0866,0.0071,0.0005,False,2,166.0,0.53621103117506,3,False,18122.0,True,False,False,Denver 100%,0.0
+80465,113.0238,0.037,0.0003,0.0002,True,4,255.0,0.4799880095923261,3,False,6409.0,True,False,False,unincorporated 92%; Morrison 4%; Lakewood 4%,
+80238,17.6238,0.0341,0.0019,0.0002,True,3,224.0,0.4958033573141487,4,False,11625.0,True,False,False,Denver 100%,
+80111,28.2326,0.0018,0.0001,0.0,True,2,165.0,0.5364268585131895,3,False,13209.0,True,False,False,Greenwood Village 44%; unincorporated 27%; Centennial 22%; Cherry Hills Village 7%,

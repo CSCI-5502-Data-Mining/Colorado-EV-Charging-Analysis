@@ -1,0 +1,31 @@
+{
+  "_comment": "H3 site-selection Phase 1 extension: municipal / urban study areas. Shares H3 resolution, containment, CRS, station buffers, and the block context buffer with config/site_selection_pilot.json. No scoring, household allocation, or road-network access (Phase 2).",
+  "municipal_boundaries": {
+    "source": "dola",
+    "file": "data/raw/geo/dola_municipalities.geojson",
+    "vintage_check_file": "data/raw/geo/tl_2020_08_place.zip"
+  },
+  "study_areas": {
+    "boulder": {
+      "label": "Boulder citywide",
+      "method": "municipality",
+      "municipality": "Boulder",
+      "place_fips": "07850",
+      "map_figure": "17_site_selection_boulder_map.png"
+    },
+    "denver": {
+      "label": "Denver expanded urban pilot",
+      "method": "anchor_hull",
+      "anchor_zctas": ["80236", "80220", "80231", "80235"],
+      "clip_to_municipality": null,
+      "clip_place_fips": null,
+      "map_figure": "18_site_selection_denver_map.png",
+      "_definition": "Convex hull of the four anchor 2020 ZCTA polygons: one connected urban extent around them. Municipal and ZCTA intersections are measured, not assumed. Set clip_to_municipality to \"Denver\" and clip_place_fips to \"20000\" to restrict the extent to Denver city limits."
+    }
+  },
+  "comparison_zctas": {
+    "80835": "rural_comparison",
+    "80840": "special_use_qa"
+  },
+  "sliver_overlap": {"max_km2": 0.05, "max_share_of_zcta": 0.01}
+}

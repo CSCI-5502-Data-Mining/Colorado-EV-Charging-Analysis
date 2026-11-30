@@ -354,8 +354,9 @@ def build_h3_cells(zctas: gpd.GeoDataFrame, res: int, contain: str = 'center',
                   'n_selecting_zctas', 'center_lat', 'center_lon', 'cell_area_m2', 'geometry']]
 
 
-def cell_centers(cells: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
-    return gpd.GeoDataFrame(cells[['h3_index', 'source_zcta']].copy(),
+def cell_centers(cells: gpd.GeoDataFrame, extra=('source_zcta',)) -> gpd.GeoDataFrame:
+    cols = ['h3_index'] + [c for c in extra if c in cells.columns]
+    return gpd.GeoDataFrame(cells[cols].copy(),
                             geometry=gpd.points_from_xy(cells['center_lon'], cells['center_lat']),
                             crs='EPSG:4326')
 
@@ -368,16 +369,19 @@ def verify_center_containment(cells: gpd.GeoDataFrame, zctas: gpd.GeoDataFrame) 
 
 
 def build_cell_zcta_lookup(cells: gpd.GeoDataFrame, zctas: gpd.GeoDataFrame,
-                           area_crs='EPSG:5070', zcta_attrs: pd.DataFrame = None) -> pd.DataFrame:
+                           area_crs='EPSG:5070', zcta_attrs: pd.DataFrame = None,
+                           source_col='source_zcta') -> pd.DataFrame:
     """Many-to-many lookup: every (cell, ZCTA) pair with a positive overlap.
 
     overlap_share is the share of the cell's equal-area (EPSG:5070) area inside
     that ZCTA; center_in_zcta marks the ZCTA holding the cell centre. Shares sum
-    to < 1 where part of a cell lies outside every 2020 ZCTA.
+    to < 1 where part of a cell lies outside every 2020 ZCTA. source_col=None
+    (study areas, whose cells come from a study-area polygon rather than a
+    ZCTA) omits the source columns; center_in_zcta then carries the assignment.
     """
     require_crs(cells, 'H3 cells')
     require_crs(zctas, 'ZCTA polygons')
-    c = cells[['h3_index', 'source_zcta', 'geometry']].to_crs(area_crs)
+    c = cells[['h3_index'] + ([source_col] if source_col else []) + ['geometry']].to_crs(area_crs)
     c['cell_area_5070_m2'] = c.area
     z = zctas[['zcta', 'geometry']].to_crs(area_crs)
     ov = gpd.overlay(c, z, how='intersection', keep_geom_type=True)
@@ -385,7 +389,8 @@ def build_cell_zcta_lookup(cells: gpd.GeoDataFrame, zctas: gpd.GeoDataFrame,
     ov = ov[ov['overlap_area_m2'] > 0.01]
     lk = pd.DataFrame(ov.drop(columns='geometry'))
     lk['overlap_share'] = lk['overlap_area_m2'] / lk['cell_area_5070_m2']
-    lk['is_source_zcta'] = lk['zcta'] == lk['source_zcta']
+    if source_col:
+        lk['is_source_zcta'] = lk['zcta'] == lk[source_col]
     centers = cell_centers(cells)
     cz = gpd.sjoin(centers, zctas[['zcta', 'geometry']].to_crs(4326), predicate='intersects', how='left')
     cz = cz.sort_values(['h3_index', 'zcta']).drop_duplicates('h3_index')
@@ -395,23 +400,25 @@ def build_cell_zcta_lookup(cells: gpd.GeoDataFrame, zctas: gpd.GeoDataFrame,
         lk = lk.merge(zcta_attrs, on='zcta', how='left')
     lk['overlap_area_m2'] = lk['overlap_area_m2'].round(1)
     lk['overlap_share'] = lk['overlap_share'].round(6)
-    keep = ['h3_index', 'source_zcta', 'zcta', 'is_source_zcta', 'center_in_zcta',
-            'overlap_area_m2', 'overlap_share'] + ([c for c in zcta_attrs.columns if c != 'zcta']
-                                                   if zcta_attrs is not None else [])
+    keep = (['h3_index'] + ([source_col, 'zcta', 'is_source_zcta'] if source_col else ['zcta'])
+            + ['center_in_zcta', 'overlap_area_m2', 'overlap_share']
+            + ([c for c in zcta_attrs.columns if c != 'zcta'] if zcta_attrs is not None else []))
     return lk[keep].sort_values(['h3_index', 'overlap_share'], ascending=[True, False]).reset_index(drop=True)
 
 
-def summarize_lookup(lookup: pd.DataFrame) -> pd.DataFrame:
+def summarize_lookup(lookup: pd.DataFrame, flag_col='is_source_zcta',
+                     share_name='share_in_source_zcta') -> pd.DataFrame:
     """Per-cell boundary attributes from the lookup."""
     g = lookup.groupby('h3_index')
+    flagged = lookup.loc[lookup[flag_col]].groupby('h3_index')['overlap_share'].sum()
     s = pd.DataFrame({
         'n_overlapping_zctas': g['zcta'].nunique(),
-        'share_in_source_zcta': g.apply(lambda d: d.loc[d['is_source_zcta'], 'overlap_share'].sum()),
+        share_name: flagged.reindex(g.size().index, fill_value=0.0),
         'share_in_any_zcta': g['overlap_share'].sum().clip(upper=1.0),
     })
     s['share_outside_any_zcta'] = (1 - s['share_in_any_zcta']).clip(lower=0).round(6)
     s['crosses_zcta_boundary'] = s['n_overlapping_zctas'] > 1
-    s['share_in_source_zcta'] = s['share_in_source_zcta'].round(6)
+    s[share_name] = s[share_name].round(6)
     return s.drop(columns='share_in_any_zcta').reset_index()
 
 
@@ -554,35 +561,35 @@ def clean_station_points(df: pd.DataFrame, bbox, log: dict) -> gpd.GeoDataFrame:
 
 
 def attach_polygon_zcta(points: gpd.GeoDataFrame, zctas: gpd.GeoDataFrame, id_col: str,
-                        out_col: str = 'zcta_polygon'):
-    """Point-in-polygon ZCTA per point (None if outside all ZCTAs).
+                        out_col: str = 'zcta_polygon', key: str = 'zcta'):
+    """Point-in-polygon ZCTA (or other polygon `key`) per point; None if outside all.
 
     A point exactly on a shared boundary intersects two polygons; the lowest
     code is kept and the number of such ties is returned.
     """
     require_crs(points, 'points')
     require_crs(zctas, 'ZCTA polygons')
-    j = gpd.sjoin(points[[id_col, 'geometry']], zctas[['zcta', 'geometry']].to_crs(points.crs),
+    j = gpd.sjoin(points[[id_col, 'geometry']], zctas[[key, 'geometry']].to_crs(points.crs),
                   predicate='intersects', how='left')
     ties = int(j[id_col].duplicated().sum())
-    j = j.sort_values([id_col, 'zcta']).drop_duplicates(id_col)
-    out = points.merge(j[[id_col, 'zcta']].rename(columns={'zcta': out_col}), on=id_col, how='left')
+    j = j.sort_values([id_col, key]).drop_duplicates(id_col)
+    out = points.merge(j[[id_col, key]].rename(columns={key: out_col}), on=id_col, how='left')
     return out, ties
 
 
 def station_proximity(zctas: gpd.GeoDataFrame, stations: gpd.GeoDataFrame, buffers_m,
-                      distance_crs) -> pd.DataFrame:
-    """Stations inside each ZCTA and in rings outside it (adjacent-ZCTA access).
+                      distance_crs, id_col: str = 'zcta') -> pd.DataFrame:
+    """Stations inside each polygon and in rings outside it (adjacent-ZCTA access).
 
-    Distances are straight-line in distance_crs, measured from the ZCTA
-    boundary. ZCTA boundaries are not treated as access limits.
+    Distances are straight-line in distance_crs, measured from the polygon
+    boundary. ZCTA or study-area boundaries are not treated as access limits.
     """
-    z = zctas[['zcta', 'geometry']].to_crs(distance_crs)
+    z = zctas[[id_col, 'geometry']].to_crs(distance_crs)
     s = stations.to_crs(distance_crs)
     rows = []
-    for zc, geom in zip(z['zcta'], z.geometry):
+    for zc, geom in zip(z[id_col], z.geometry):
         inside = s[s.within(geom)]
-        rec = {'zcta': zc, 'stations_inside_polygon': int(len(inside)),
+        rec = {id_col: zc, 'stations_inside_polygon': int(len(inside)),
                'l2_ports_inside_polygon': int(inside['l2_ports'].fillna(0).sum()),
                'dcfc_ports_inside_polygon': int(inside['dcfc_ports'].fillna(0).sum())}
         dist = s.distance(geom)
@@ -702,3 +709,137 @@ def block_nesting_check(blocks: gpd.GeoDataFrame, zctas: gpd.GeoDataFrame, area_
                       for g, zc in zip(b.geometry, b['zcta_2020'])])
     return {'blocks_checked': int(len(b)), 'min_share_inside_assigned_zcta': round(float(share.min()), 6),
             'blocks_below_99pct_inside': int((share < 0.99).sum())}
+
+
+# --------------------------------------------------------------------------
+# Study areas (municipal / urban extensions of the pilot)
+# --------------------------------------------------------------------------
+STUDY_CONFIG_PATH = ROOT / 'config' / 'site_selection_study_areas.json'
+STUDY_METHODS = ('municipality', 'anchor_hull')
+COMPARISON_ROLES = ('rural_comparison', 'special_use_qa')
+
+
+def load_study_config(path=STUDY_CONFIG_PATH) -> dict:
+    cfg = json.loads(Path(path).read_text())
+    for name, spec in cfg['study_areas'].items():
+        if not re.fullmatch(r'[a-z][a-z0-9_]*', name):
+            raise ValueError(f'Study-area key {name!r} must be lower_snake_case')
+        if spec['method'] not in STUDY_METHODS:
+            raise ValueError(f'{name}: method must be one of {STUDY_METHODS}')
+        if spec['method'] == 'municipality' and not spec.get('municipality'):
+            raise ValueError(f'{name}: municipality method needs a municipality name')
+        for k in ('place_fips', 'clip_place_fips'):
+            if spec.get(k) is not None and not re.fullmatch(r'\d{5}', str(spec[k])):
+                raise ValueError(f'{name}: {k} must be a five-digit place code string')
+        if spec['method'] == 'anchor_hull':
+            anchors = spec.get('anchor_zctas') or []
+            if len(anchors) < 2 or not all(isinstance(a, str) and re.fullmatch(r'\d{5}', a) for a in anchors):
+                raise ValueError(f'{name}: anchor_hull needs two or more five-digit anchor ZCTA strings')
+    for code, role in cfg.get('comparison_zctas', {}).items():
+        if not re.fullmatch(r'\d{5}', code) or role not in COMPARISON_ROLES:
+            raise ValueError(f'comparison ZCTA {code!r}: role must be one of {COMPARISON_ROLES}')
+    return cfg
+
+
+def load_municipalities(path, name_col='first_city', code_col='city'):
+    """DOLA municipal polygons -> municipality, place_fips, geometry (repaired).
+
+    The DOLA service encodes some enclaves as nested shells (invalid OGC
+    geometry), e.g. Glendale and Holly Hills inside Denver. shapely.make_valid
+    treats a nested shell as a hole, which excludes those enclaves (matching
+    the TIGER 2020 place); buffer(0) would wrongly absorb them into the city.
+    Selection is by five-digit place code because DOLA names are not unique
+    (e.g. two 'Hudson' features).
+    """
+    raw = gpd.read_file(path, engine='pyogrio')
+    require_crs(raw, 'municipal boundaries')
+    out = gpd.GeoDataFrame({'municipality': raw[name_col].astype(str).str.strip().to_numpy(),
+                            'place_fips': raw[code_col].astype(str).str.zfill(5).to_numpy()},
+                           geometry=raw.geometry.to_numpy(), crs=raw.crs)
+    if not out['place_fips'].str.fullmatch(r'\d{5}').all():
+        raise ValueError('Municipal place codes must be five digits')
+    if out['place_fips'].duplicated().any():
+        raise ValueError(f'Duplicate municipal place codes: {sorted(out.loc[out["place_fips"].duplicated(), "place_fips"])}')
+    out, repaired = repair_geometries(out, 'place_fips')
+    return out.sort_values(['municipality', 'place_fips']).reset_index(drop=True), repaired
+
+
+def duplicate_municipal_names(munis: gpd.GeoDataFrame) -> dict:
+    """Names carried by more than one place code (a source-data issue to report)."""
+    d = munis[munis['municipality'].str.casefold().duplicated(keep=False)]
+    return {n: sorted(g['place_fips']) for n, g in d.groupby('municipality')}
+
+
+def municipal_study_area(munis: gpd.GeoDataFrame, name: str, place_fips: str = None):
+    """Boundary for one municipality, selected by place FIPS (name is cross-checked)."""
+    if place_fips is not None:
+        sel = munis[munis['place_fips'] == str(place_fips).zfill(5)]
+        if len(sel) == 1 and sel['municipality'].iloc[0].casefold() != name.casefold():
+            raise ValueError(f'Place {place_fips} is {sel["municipality"].iloc[0]!r}, not {name!r}')
+    else:
+        sel = munis[munis['municipality'].str.casefold() == name.casefold()]
+    if len(sel) != 1:
+        raise ValueError(f'Municipality {name!r} ({place_fips}) matched {len(sel)} boundaries (expected 1)')
+    return sel.geometry.iloc[0]
+
+
+def anchor_hull_study_area(zctas: gpd.GeoDataFrame, anchors, area_crs, clip_geom=None, clip_crs=None):
+    """Convex hull of the anchor ZCTA polygons (one connected extent), optionally clipped.
+
+    Returned in area_crs. Raises if an anchor has no 2020 ZCTA boundary.
+    """
+    sel = select_zctas(zctas, anchors).to_crs(area_crs)
+    hull = shapely.union_all(sel.geometry.values).convex_hull
+    if clip_geom is not None:
+        clip = gpd.GeoSeries([clip_geom], crs=clip_crs).to_crs(area_crs).iloc[0]
+        hull = _polygonal_part(hull.intersection(clip))
+    if hull.is_empty:
+        raise ValueError('Study area is empty after clipping')
+    return hull
+
+
+def polygon_intersections(area_geom, layer: gpd.GeoDataFrame, key: str, area_crs) -> pd.DataFrame:
+    """Every feature of `layer` that overlaps the study area (area_geom in area_crs).
+
+    Returns key, overlap_km2, feature_km2, share_of_feature, share_of_study_area.
+    """
+    lay = layer[[key, 'geometry']].to_crs(area_crs)
+    lay = lay[lay.intersects(area_geom)].copy()
+    lay['feature_km2'] = lay.area / 1e6
+    lay['overlap_km2'] = lay.intersection(area_geom).area / 1e6
+    lay = lay[lay['overlap_km2'] > 0]
+    lay['share_of_feature'] = lay['overlap_km2'] / lay['feature_km2']
+    lay['share_of_study_area'] = lay['overlap_km2'] / (area_geom.area / 1e6)
+    return (pd.DataFrame(lay.drop(columns='geometry'))
+            .sort_values('overlap_km2', ascending=False).reset_index(drop=True))
+
+
+def municipal_composition(geoms: gpd.GeoDataFrame, key: str, munis: gpd.GeoDataFrame, area_crs) -> pd.DataFrame:
+    """Area of each feature by municipality, with an 'unincorporated' remainder row."""
+    g = geoms[[key, 'geometry']].to_crs(area_crs)
+    g['_total'] = g.area
+    ov = gpd.overlay(g, munis[['municipality', 'geometry']].to_crs(area_crs), how='intersection',
+                     keep_geom_type=True)
+    ov['km2'] = ov.area / 1e6
+    rows = pd.DataFrame(ov[[key, 'municipality', 'km2']])
+    tot = g.set_index(key)['_total'] / 1e6
+    rest = (tot - rows.groupby(key)['km2'].sum().reindex(tot.index, fill_value=0)).clip(lower=0)
+    rows = pd.concat([rows, pd.DataFrame({key: rest.index, 'municipality': 'unincorporated',
+                                          'km2': rest.to_numpy()})])
+    rows = rows[rows['km2'] > 1e-6].copy()
+    rows['share'] = rows['km2'] / rows[key].map(tot)
+    return rows.sort_values([key, 'km2'], ascending=[True, False]).reset_index(drop=True)
+
+
+def build_area_cells(area_geom_4326, area_name: str, res: int, contain: str = 'center') -> gpd.GeoDataFrame:
+    """H3 cells for a study-area polygon (EPSG:4326), same columns as build_h3_cells
+    but keyed by study_area instead of a source ZCTA."""
+    cells = h3_cells_for_polygon(area_geom_4326, res, contain)
+    if not cells:
+        raise ValueError(f'No H3 cells generated for {area_name}')
+    centers = [h3.cell_to_latlng(c) for c in cells]
+    return gpd.GeoDataFrame({
+        'h3_index': cells, 'h3_resolution': res, 'study_area': area_name, 'containment': contain,
+        'center_lat': [round(c[0], 7) for c in centers], 'center_lon': [round(c[1], 7) for c in centers],
+        'cell_area_m2': [round(h3.cell_area(c, 'm^2'), 1) for c in cells]},
+        geometry=[cell_polygon(c) for c in cells], crs='EPSG:4326')

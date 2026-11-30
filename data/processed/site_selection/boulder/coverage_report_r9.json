@@ -1,0 +1,423 @@
+{
+  "study_area": "boulder",
+  "label": "Boulder citywide",
+  "method": "municipality",
+  "h3_resolution": 9,
+  "containment": "center",
+  "claims_not_made": [
+    "An H3 cell is an analysis unit, not an actual or buildable charging site.",
+    "No household, renter, population, or EV count is estimated for any H3 cell; Census counts are kept at block (PL 94-171) or ZCTA resolution until an allocation method is documented.",
+    "EV registrations (Milestone 3 demand component) describe where vehicles are registered; they are not public-charging utilization.",
+    "No grid-capacity, transformer, feeder, or electrical-feasibility claim is made; no utility data are used.",
+    "80840 (U.S. Air Force Academy) is a special-use QA case and is not treated as a suitable public charging location.",
+    "Station distances are straight-line (geodesic), not road-network or drive time.",
+    "The study-area extent is an analysis frame; it is not a service area or a siting boundary.",
+    "Household allocation, road-network accessibility, and site-level scoring are deferred to Phase 2."
+  ],
+  "definition": "Boulder municipal boundary (all parts), State of Colorado DOLA \"Municipalities (Boundaries Dissolved)\" snapshot",
+  "vintage_check_tiger2020_place": {
+    "tiger2020_area_km2": 70.877,
+    "dola_area_km2": 72.537,
+    "dola_not_in_tiger2020_km2": 1.873,
+    "tiger2020_not_in_dola_km2": 0.213,
+    "intersection_over_union": 0.9713,
+    "note": "Differences are mostly post-2020 annexations plus small digitizing offsets; 2020 blocks nest in the 2020 place, not necessarily in the current boundary."
+  },
+  "geometry": {
+    "area_km2": 72.537,
+    "valid": true,
+    "polygon_parts": 6,
+    "interior_rings": 33,
+    "vertices": 3803,
+    "largest_parts_km2": [
+      60.0687,
+      6.6566,
+      3.7742,
+      1.9443,
+      0.0853,
+      0.0075
+    ],
+    "connected_main_part_share": 0.8281
+  },
+  "municipalities_intersecting": [
+    {
+      "municipality": "Boulder",
+      "feature_km2": 72.5366,
+      "overlap_km2": 72.5366,
+      "share_of_feature": 1.0,
+      "share_of_study_area": 1.0
+    }
+  ],
+  "unincorporated_share_of_study_area": 0.0,
+  "zctas_intersecting": {
+    "total": 7,
+    "non_sliver": 7,
+    "sliver_overlaps": [],
+    "by_tier_non_sliver": {
+      "not ranked": 1,
+      "tier 1": 5,
+      "tier 2": 1
+    },
+    "not_ranked_non_sliver": [
+      "80310"
+    ],
+    "share_of_study_area_in_ranked_zctas": 0.9805
+  },
+  "h3": {
+    "cells": 648,
+    "duplicates": 0,
+    "centres_outside_study_area": 0,
+    "zcta_area_km2": 72.5366,
+    "cells_union_area_km2": 73.5159,
+    "share_of_zcta_covered_by_cells": 0.9456,
+    "zcta_area_not_covered_km2": 3.9457,
+    "cell_area_outside_zcta_km2": 4.925,
+    "cells_crossing_study_area_boundary": 207,
+    "cells_crossing_zcta_boundary": 143,
+    "cells_centre_outside_any_zcta": 0,
+    "cells_by_centre_zcta_tier": {
+      "tier 1": 463,
+      "tier 2": 172,
+      "not ranked": 13
+    },
+    "cells_by_centre_municipality": {
+      "Boulder": 648
+    },
+    "containment_sensitivity_cells": {
+      "center": 648,
+      "full": 441,
+      "overlap": 827
+    },
+    "lookup_rows": 801,
+    "max_lookup_share_sum": 1.000001
+  },
+  "stations": {
+    "source": "frozen AFDC snapshot, Milestone 2 filter (public, existing, electric, Colorado)",
+    "inside_study_area": 198,
+    "l2_ports_inside": 411,
+    "dcfc_ports_inside": 42,
+    "stations_outside_within_1km": 9,
+    "dcfc_stations_outside_within_1km": 0,
+    "other_zctas_with_stations_within_1km": 3,
+    "stations_outside_within_2km": 14,
+    "dcfc_stations_outside_within_2km": 0,
+    "other_zctas_with_stations_within_2km": 4,
+    "stations_outside_within_5km": 35,
+    "dcfc_stations_outside_within_5km": 2,
+    "other_zctas_with_stations_within_5km": 6,
+    "stations_outside_within_10km": 116,
+    "dcfc_stations_outside_within_10km": 12,
+    "other_zctas_with_stations_within_10km": 12,
+    "station_layer_rows": 314,
+    "station_layer_reach_km": 10.0,
+    "station_layer_outside_study_area": 116,
+    "nearest_any_km": {
+      "min": 0.016,
+      "p25": 0.27,
+      "median": 0.472,
+      "p75": 0.827,
+      "max": 2.708
+    },
+    "nearest_dcfc_km": {
+      "min": 0.027,
+      "p25": 1.126,
+      "median": 1.989,
+      "p75": 3.663,
+      "max": 6.834
+    },
+    "nearest_l2_km": {
+      "min": 0.016,
+      "p25": 0.271,
+      "median": 0.485,
+      "p75": 0.832,
+      "max": 2.708
+    },
+    "cells_nearest_station_outside_study_area": 82,
+    "max_projected_vs_geodesic_diff_km": 0.0032
+  },
+  "census_blocks": {
+    "blocks_without_pl_counts": 0,
+    "blocks_occupied_plus_vacant_ne_total": 0,
+    "blocks_pl_housing_ne_tiger_housing20": 0,
+    "blocks_pl_population_ne_tiger_pop20": 0,
+    "blocks_population_without_occupied_units": 51,
+    "blocks_occupied_units_without_population": 2,
+    "context_buffer_m": 2000,
+    "context_blocks": 1966,
+    "blocks_in_study_area": 1444,
+    "blocks_in_study_area_straddling_boundary": 67,
+    "occupied_units_in_straddling_blocks": 1376,
+    "blocks_outside_all_zctas": 0,
+    "study_area_totals_by_block_internal_point": {
+      "P1_001N_population": 108448,
+      "H1_001N_housing_units": 46375,
+      "H1_002N_occupied_units": 43647
+    },
+    "urban_land_share_in_study_area": 0.7284,
+    "nesting_check_zctas": {
+      "blocks_checked": 1959,
+      "min_share_inside_assigned_zcta": 1.0,
+      "blocks_below_99pct_inside": 0
+    },
+    "dhc_reconciliation_zctas_fully_loaded": {
+      "zctas_checked": 3,
+      "housing_units_mismatches": 0,
+      "occupied_units_mismatches": 0
+    }
+  },
+  "comparison": [
+    {
+      "zcta": "80835",
+      "role": "rural_comparison",
+      "n_cells": 3080,
+      "stations_inside_polygon": 0,
+      "stations_outside_within_1km": 0,
+      "stations_outside_within_2km": 0,
+      "stations_outside_within_5km": 0,
+      "nearest_any_km_median": 31.272,
+      "nearest_dcfc_km_median": 33.2875
+    },
+    {
+      "zcta": "80840",
+      "role": "special_use_qa",
+      "n_cells": 535,
+      "stations_inside_polygon": 0,
+      "stations_outside_within_1km": 19,
+      "stations_outside_within_2km": 26,
+      "stations_outside_within_5km": 33,
+      "nearest_any_km_median": 3.184,
+      "nearest_dcfc_km_median": 3.789
+    },
+    {
+      "zcta": "boulder",
+      "role": "study_area",
+      "n_cells": 648,
+      "stations_inside_polygon": 198,
+      "stations_outside_within_1km": 9,
+      "stations_outside_within_2km": 14,
+      "stations_outside_within_5km": 35,
+      "nearest_any_km_median": 0.472,
+      "nearest_dcfc_km_median": 1.9885000000000002
+    }
+  ],
+  "outputs": {
+    "boulder/census_blocks_2020.gpkg": 1847296,
+    "boulder/h3_cells_r9.geojson": 713463,
+    "boulder/h3_zcta_lookup_r9.csv": 51011,
+    "boulder/public_stations.geojson": 244948,
+    "boulder/study_area_boundary.geojson": 78840,
+    "boulder/zcta_municipal_composition.csv": 615,
+    "boulder/zctas_intersecting.csv": 1210,
+    "boulder/zctas_intersecting.gpkg": 286720,
+    "figures/17_site_selection_boulder_map.png": 1433302
+  },
+  "shared": {
+    "generated_utc": "2026-11-30T05:55:53+00:00",
+    "library_versions": {
+      "python": "3.9.6",
+      "h3": "4.4.2",
+      "geopandas": "1.0.1",
+      "shapely": "2.0.7",
+      "geos": "3.11.4",
+      "pyproj": "3.6.1",
+      "proj": "9.3.0",
+      "pyogrio": "0.11.1",
+      "gdal": "3.10.3",
+      "pandas": "2.3.3",
+      "numpy": "2.0.2"
+    },
+    "municipal_boundary_source": {
+      "source": "dola",
+      "file": "data/raw/geo/dola_municipalities.geojson",
+      "vintage_check_file": "data/raw/geo/tl_2020_08_place.zip"
+    },
+    "municipal_geometries_repaired_with_make_valid": [
+      "01090",
+      "03455",
+      "03620",
+      "03950",
+      "04000",
+      "04110",
+      "04935",
+      "05265",
+      "06090",
+      "06255",
+      "07410",
+      "07850",
+      "08400",
+      "08675",
+      "09280",
+      "10600",
+      "11260",
+      "12387",
+      "12415",
+      "12910",
+      "15605",
+      "16000",
+      "16495",
+      "19355",
+      "19630",
+      "20000",
+      "22035",
+      "22200",
+      "26600",
+      "27425",
+      "27700",
+      "27865",
+      "28360",
+      "28745",
+      "30340",
+      "31605",
+      "31660",
+      "32155",
+      "33035",
+      "33695",
+      "37545",
+      "38370",
+      "40185",
+      "40515",
+      "40790",
+      "41835",
+      "45255",
+      "45530",
+      "45970",
+      "46355",
+      "47070",
+      "51745",
+      "52075",
+      "56860",
+      "56970",
+      "57025",
+      "57400",
+      "62000",
+      "69150",
+      "77290",
+      "83230",
+      "83835",
+      "85485",
+      "86090",
+      "86310"
+    ],
+    "municipal_names_on_several_place_codes": {
+      "Hudson": [
+        "03782",
+        "37820"
+      ]
+    },
+    "sources": {
+      "tiger_zcta520_2020": {
+        "url": "https://www2.census.gov/geo/tiger/TIGER2020/ZCTA520/tl_2020_us_zcta520.zip",
+        "file": "data/raw/geo/tl_2020_us_zcta520.zip",
+        "bytes": 527995578,
+        "sha256": "fb91d692a3140a366aa0c188f081f44cc860cccd693859858f997cf14afead9b",
+        "server_last_modified": "Thu, 15 Jul 2021 18:55:10 GMT",
+        "action": "existing file verified by size",
+        "description": "TIGER/Line 2020 ZIP Code Tabulation Areas (ZCTA5), national",
+        "retrieved_utc": "2026-11-30T02:03:05+00:00"
+      },
+      "tiger_tabblock20_co_2020": {
+        "url": "https://www2.census.gov/geo/tiger/TIGER2020/TABBLOCK20/tl_2020_08_tabblock20.zip",
+        "file": "data/raw/geo/tl_2020_08_tabblock20.zip",
+        "bytes": 218525462,
+        "sha256": "708f5ecde530a9e8d6ed10be4cfbf6d9bac3fcdf26498b7546973503de38d4b4",
+        "server_last_modified": "Fri, 06 Jan 2023 21:45:43 GMT",
+        "action": "existing file verified by size",
+        "description": "TIGER/Line 2020 tabulation blocks, Colorado (with POP20/HOUSING20)",
+        "retrieved_utc": "2026-11-30T02:03:05+00:00"
+      },
+      "pl94171_block_co_2020": {
+        "api": "https://api.census.gov/data/2020/dec/pl",
+        "product": "2020 Census Redistricting Data (PL 94-171)",
+        "variables": [
+          "P1_001N",
+          "H1_001N",
+          "H1_002N",
+          "H1_003N"
+        ],
+        "geography": "block, all 64 Colorado counties",
+        "rows": 140345,
+        "file": "data/raw/geo/pl_2020_block_co.csv",
+        "sha256": "a975184ffeabee26f4f2a69fc1577ce268beeeb38e7f4a8a813213fb14b56551",
+        "retrieved_utc": "2026-11-30T02:04:15+00:00"
+      },
+      "dhc_zcta_housing_2020": {
+        "api": "https://api.census.gov/data/2020/dec/dhc",
+        "product": "2020 Census Demographic and Housing Characteristics (DHC)",
+        "variables": [
+          "P1_001N",
+          "H1_001N",
+          "H3_001N",
+          "H3_002N",
+          "H3_003N"
+        ],
+        "geography": "ZCTA (national)",
+        "rows": 33774,
+        "file": "data/raw/geo/dhc_2020_zcta_housing.csv",
+        "sha256": "58162c0435e91c9225e317f1f817fcd928c9fc94f1f60d4c89a9a0009725a7e4",
+        "retrieved_utc": "2026-11-30T02:04:18+00:00"
+      },
+      "tiger_place_co_2020": {
+        "url": "https://www2.census.gov/geo/tiger/TIGER2020/PLACE/tl_2020_08_place.zip",
+        "file": "data/raw/geo/tl_2020_08_place.zip",
+        "bytes": 2687817,
+        "sha256": "3f5f0c917a4005c8c4fa081610db03f10ac3a83af98654849b7ea6936ae0694b",
+        "server_last_modified": "Tue, 02 Feb 2021 01:41:19 GMT",
+        "action": "existing file verified by size",
+        "description": "TIGER/Line 2020 places, Colorado (2020 vintage cross-check for municipal boundaries)",
+        "retrieved_utc": "2026-11-30T05:30:24+00:00"
+      },
+      "dola_municipalities": {
+        "api": "https://services3.arcgis.com/DgjqnJA1rgO92Soi/arcgis/rest/services/DOLA_Municipalities_(Boundaries_Dissolved)/FeatureServer/0",
+        "item": "https://geodata.colorado.gov/datasets/5649cd197e1f485595d20929487cf82f_0",
+        "product": "DOLA Municipalities (Boundaries Dissolved)",
+        "publisher": "State of Colorado, Department of Local Affairs (DOLA)",
+        "features": 274,
+        "service_last_edit_utc": "2026-11-29T07:01:29+00:00",
+        "request": "where=1=1, outFields=city,first_city, outSR=4326, f=geojson",
+        "file": "data/raw/geo/dola_municipalities.geojson",
+        "bytes": 9659137,
+        "sha256": "c6442d7e774f1c70c99dc2872bcc717ef4abf4e7c48911e060e7c89c119ca55b",
+        "terms": "State of Colorado (DOLA) open data, provided without warranty of completeness, accuracy, or timeliness and subject to change (Colorado Geospatial Portal terms). Attribute DOLA.",
+        "retrieved_utc": "2026-11-30T05:30:29+00:00"
+      }
+    },
+    "station_validation": {
+      "source_rows": 3169,
+      "removed_by_state_filter": 0,
+      "removed_by_fuel_filter": 0,
+      "removed_by_access_filter": 196,
+      "removed_by_status_filter": 63,
+      "after_public_existing_electric_filter": 2910,
+      "blank_station_id_rows": 0,
+      "negative_l1_ports_rows": 0,
+      "non_integer_l1_ports_rows": 0,
+      "negative_l2_ports_rows": 0,
+      "non_integer_l2_ports_rows": 0,
+      "negative_dcfc_ports_rows": 0,
+      "non_integer_dcfc_ports_rows": 0,
+      "duplicate_station_id_rows": 0,
+      "duplicate_station_ids_with_conflicting_values": [],
+      "coordinate_unparsable_rows": 0,
+      "coordinate_out_of_range_rows": 0,
+      "coordinate_zero_zero_rows": 0,
+      "coordinate_outside_colorado_bbox_rows": 0,
+      "excluded_station_ids_bad_coordinates": [],
+      "stations_all_port_levels_unknown": 0,
+      "port_blank_handling": "If at least one port level is reported, blank levels -> 0; if all levels are blank, ports stay unknown (same as Milestone 2).",
+      "colocated_rows_distinct_ids": 45,
+      "colocated_coordinate_groups": 20,
+      "possible_duplicate_listing_rows": 4,
+      "clean_station_points": 2910
+    },
+    "sliver": {
+      "max_km2": 0.05,
+      "max_share_of_zcta": 0.01
+    },
+    "comparison_matches_pilot_summary": true,
+    "frozen_inputs_unchanged": {
+      "data/processed/need_ranking.csv": "7119916ca6c54fd7cb61c4d947d5c2438026e7120301ae0898775ae9197e5ca6",
+      "data/processed/need_ranking_report.json": "5089e9602843578bdec291169427ae5605939d8d26fd4cf2ebab2e4d0d462763",
+      "data/raw/alt_fuel_stations (Oct 15 2026).csv": "634dbee7c5b5d805819ab15ac412f8cf116536351e0d966dcb08191a09c47677"
+    }
+  }
+}

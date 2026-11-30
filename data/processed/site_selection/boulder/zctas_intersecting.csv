@@ -1,0 +1,8 @@
+zcta,feature_km2,overlap_km2,share_of_feature,share_of_study_area,sliver_overlap,tier_composite,rank_composite,score_composite,tier_baseline,special_use_flag,acs2024_households_m3,in_need_ranking,m3_not_rankable,is_anchor,municipalities,occupied_units_in_study_area_blocks
+80301,81.7241,19.329,0.2365,0.2665,False,2.0,161.0,0.537841726618705,4.0,False,12371.0,True,False,False,unincorporated 76%; Boulder 24%,6327
+80304,23.4942,15.1217,0.6436,0.2085,False,1.0,73.0,0.5847721822541967,3.0,False,11358.0,True,False,False,Boulder 64%; unincorporated 36%,11077
+80302,243.6776,12.7266,0.0522,0.1755,False,1.0,33.0,0.6185731414868105,4.0,False,12425.0,True,False,False,unincorporated 95%; Boulder 5%,9118
+80305,15.1983,11.5716,0.7614,0.1595,False,1.0,78.0,0.5802757793764988,3.0,False,6976.0,True,False,False,Boulder 76%; unincorporated 24%,7025
+80303,59.0917,10.6817,0.1808,0.1473,False,1.0,55.0,0.5958153477218225,4.0,False,11783.0,True,False,False,unincorporated 82%; Boulder 18%,10074
+80503,245.406,1.6857,0.0069,0.0232,False,1.0,29.0,0.6251079136690647,2.0,False,15153.0,True,False,False,unincorporated 90%; Longmont 9%; Boulder 1%,0
+80310,1.4202,1.4202,1.0,0.0196,False,,,,,,,False,False,False,Boulder 100%,26
