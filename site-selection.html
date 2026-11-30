@@ -34,6 +34,7 @@
 <span class="subnav-label">Site Selection:</span>
 <a href="#ss-explorer">Map Explorer</a>
 <a href="#ss-method">Methodology</a>
+<a href="#ss-m3">Link to Milestone 3</a>
 <a href="#ss-limits">Limitations</a>
 </div>
 </nav>
@@ -191,12 +192,38 @@ The frozen Milestone 3 ZCTA tier is shown only as context; it is not an input to
 </ul>
 </section>
 
+<section class="container ss-text" id="ss-m3">
+<h2>How this extends the Milestone 3 need ranking</h2>
+<p>Milestone 3 ranked 418 Colorado ZCTAs. This page carries the same design down to about 0.1 km² hexagons inside two
+counties, adding the geographic accessibility and charger-proximity evidence that a ZCTA average hides.</p>
+<ul>
+<li><strong>Kept from Milestone 3:</strong> three separate components (demand, access, equity), each a within-area
+percentile using the same rule, combined with fixed, untuned weights and checked with a weight-sensitivity analysis.</li>
+<li><strong>Changed for site level:</strong> demand is 2020 occupied housing units within 800 m, not EV registrations per
+household. Registrations exist only at ZIP level and measure current ownership. Access is distance from the hexagon to
+the nearest public station, not ports per household in the ZIP, so stations across a ZCTA or county line count. Weights
+are 40/35/25 from the project brief, compared with 33/34/33 in Milestone 3.</li>
+<li><strong>Not an input:</strong> the frozen Milestone 3 ZCTA tier is shown as context only. It is not part of the hexagon
+score, so the two rankings can be compared independently.</li>
+<li><strong>How far they agree:</strong> moderately. The Spearman correlation between hexagon rank and the assigned
+ZCTA's Milestone 3 rank is 0.42 in Boulder County and 0.32 in Denver County. Of priority-group-1 hexagons, 53% (Boulder)
+and 60% (Denver) lie in Milestone 3 tier-1 ZCTAs, against 39% and 42% of all eligible hexagons. The two rankings agree on
+direction, but within a high-need ZCTA the hexagon rank separates well-served blocks from blocks far from any charger.</li>
+<li><strong>Concentration in Longmont:</strong> 98 of Boulder County's top 100 hexagons are in Longmont (ZCTAs 80501 and
+80503). This comes from demand and access, not equity: with equity weighted at zero, Longmont still holds 98 of the top
+100. Longmont combines dense housing with top hexagons about 2 km from the nearest public station. Neighbouring hexagons
+share catchments, so the cluster is a few candidate areas, not 98 separate ones.</li>
+</ul>
+</section>
+
 <section class="container ss-text" id="ss-limits">
 <h2>Limitations</h2>
 <ul>
+<li><strong>Road-network accessibility is not yet included.</strong> It was planned as part of site-level access, but
+every distance here is straight-line. A drive-time or network-distance measure needs OpenStreetMap road data, which the
+pipeline does not yet fetch.</li>
 <li>Hexagons are analysis units. A high rank marks an area worth studying further, not a confirmed or buildable site.</li>
-<li>No road-network travel time, traffic counts, charger utilization, or reliability data are included yet. All distances
-are straight-line.</li>
+<li>No traffic counts, charger utilization, or reliability data are included yet.</li>
 <li>No grid-capacity, transformer, or electrical-feasibility information is used.</li>
 <li>Equity context is a ZCTA-level value applied to every hexagon in that ZCTA, so it does not vary within a ZCTA and is
 not measured separately for each hexagon. ACS estimates carry margins of error.</li>
