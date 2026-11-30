@@ -353,8 +353,9 @@ and methods - comparisons are descriptive. Figures: `14_urban_rural_ports.png`,
 - **Geography is a proxy.** The 80/81 prefix and ZIP3 grouping approximate
   Colorado membership and spatial structure; ZCTA polygons or a ZIP-to-county
   crosswalk would be the accurate upgrade.
-- **Next stage (future work, not Milestone 3 results).** H3 resolution 10
-  candidate cells, road accessibility, proximity to existing chargers,
-  substation proximity, and land-use suitability need spatial data the repo does
-  not yet hold. The regression, clustering, and need ranking are the
-  community-need inputs to that later site-level layer.
+- **Next stage (now started in Milestone 4).** At Milestone 3, site-level
+  analysis was future work. Milestone 4 adds a Preliminary H3 Screening Rank
+  (`site-selection.html`) for Boulder County and Denver County. It uses H3
+  resolution-9 hexagons and measures proximity to existing public chargers as
+  straight-line distance. Road-network accessibility, substation proximity, and
+  land-use suitability are still not included.
