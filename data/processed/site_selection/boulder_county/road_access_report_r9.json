@@ -1,0 +1,123 @@
+{
+  "study_area": "boulder_county",
+  "label": "Boulder County",
+  "h3_resolution": 9,
+  "generated_utc": "2026-11-30T21:13:34+00:00",
+  "osm_graph": {
+    "source": "OpenStreetMap contributors via Overpass API (ODbL)",
+    "retrieved_utc": "2026-11-30T21:13:03+00:00",
+    "osmnx_version": "2.2.0",
+    "network_type": "drive",
+    "buffer_m": 15000,
+    "fallback_speed_kph": 40,
+    "polygon_bounds_wgs84": [
+      -105.86993,
+      39.77774,
+      -104.87708,
+      40.39789
+    ],
+    "graph_file": "data\\raw\\geo\\osm\\boulder_county_drive.graphml",
+    "nodes_downloaded": 47824,
+    "edges_downloaded": 119982,
+    "nodes_largest_scc": 47690,
+    "edges_largest_scc": 119804
+  },
+  "road_access_config": {
+    "network_type": "drive",
+    "buffer_m": 15000,
+    "max_snap_m": 1000,
+    "fallback_speed_kph": 40,
+    "top_n_municipalities": 100,
+    "_comment": "Road-network access variant (src/site_selection_road_access.py). OSM drive network inside the county buffered by buffer_m; the committed screening rank is not modified."
+  },
+  "distance_crs": "EPSG:26913",
+  "stations_in_buffered_area": 722,
+  "cells_total": 16914,
+  "cells_eligible": 2664,
+  "eligible_unreachable": 0,
+  "eligible_snap_far": 0,
+  "cell_snap_m_eligible": {
+    "min": 0.1,
+    "p25": 52.4,
+    "median": 99.45,
+    "p75": 204.475,
+    "p95": 437.395,
+    "max": 908.6
+  },
+  "nearest_any_km_eligible": {
+    "min": 0.015,
+    "p25": 0.449,
+    "median": 0.827,
+    "p75": 1.368,
+    "p95": 2.96,
+    "max": 12.095
+  },
+  "nearest_network_km_eligible": {
+    "min": 0.062,
+    "p25": 0.877,
+    "median": 1.501,
+    "p75": 2.413,
+    "p95": 5.295,
+    "max": 20.152
+  },
+  "nearest_drive_min_eligible": {
+    "min": 0.0,
+    "p25": 0.94,
+    "median": 1.68,
+    "p75": 2.59,
+    "p95": 5.48,
+    "max": 22.52
+  },
+  "detour_ratio_eligible": {
+    "min": 1.0,
+    "p25": 1.436,
+    "median": 1.704,
+    "p75": 2.232,
+    "p95": 4.127,
+    "max": 100.714
+  },
+  "eligible_nearest_station_changes": 1062,
+  "rank_comparison_vs_straight_line": {
+    "network": {
+      "n_ranked": 2664,
+      "spearman": 0.9278,
+      "top25_overlap": 21,
+      "top10pct_size": 267,
+      "top10pct_overlap_share": 0.8015,
+      "median_abs_rank_change": 136.0,
+      "max_abs_rank_change": 1657
+    },
+    "drive_time": {
+      "n_ranked": 2664,
+      "spearman": 0.9043,
+      "top25_overlap": 18,
+      "top10pct_size": 267,
+      "top10pct_overlap_share": 0.794,
+      "median_abs_rank_change": 146.0,
+      "max_abs_rank_change": 1667
+    }
+  },
+  "top100_municipalities": {
+    "straight_line": {
+      "Longmont": 98,
+      "unincorporated": 1,
+      "Boulder": 1
+    },
+    "network": {
+      "Longmont": 88,
+      "unincorporated": 6,
+      "Boulder": 6
+    },
+    "drive_time": {
+      "Longmont": 79,
+      "Boulder": 17,
+      "unincorporated": 4
+    }
+  },
+  "claims": [
+    "Road-network distance and free-flow drive time replace straight-line distance as evidence of charger proximity. They do not include traffic, congestion, parking, or charger availability.",
+    "OpenStreetMap is volunteer-mapped; speeds are tagged maxspeed where present and highway-type averages otherwise (40 km/h fallback for road types with no tagged speed). Drive times are free-flow estimates, not observed travel times.",
+    "Hexagon centres are snapped to the nearest drivable road node; the straight-line snap legs are added to the network distance but not to the drive time.",
+    "Only the access component changes. Demand, equity, eligibility, weights, and the tie-break rule are the committed Preliminary H3 Screening Rank values; the committed rank itself is not modified."
+  ]
+}

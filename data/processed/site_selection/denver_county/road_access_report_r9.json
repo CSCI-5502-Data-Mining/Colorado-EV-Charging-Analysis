@@ -1,0 +1,117 @@
+{
+  "study_area": "denver_county",
+  "label": "Denver County",
+  "h3_resolution": 9,
+  "generated_utc": "2026-11-30T21:27:27+00:00",
+  "osm_graph": {
+    "source": "OpenStreetMap contributors via Overpass API (ODbL)",
+    "retrieved_utc": "2026-11-30T21:26:31+00:00",
+    "osmnx_version": "2.2.0",
+    "network_type": "drive",
+    "buffer_m": 15000,
+    "fallback_speed_kph": 40,
+    "polygon_bounds_wgs84": [
+      -105.2847,
+      39.47915,
+      -104.42413,
+      40.04932
+    ],
+    "graph_file": "data\\raw\\geo\\osm\\denver_county_drive.graphml",
+    "nodes_downloaded": 89794,
+    "edges_downloaded": 230110,
+    "nodes_largest_scc": 89527,
+    "edges_largest_scc": 229783
+  },
+  "road_access_config": {
+    "network_type": "drive",
+    "buffer_m": 15000,
+    "max_snap_m": 1000,
+    "fallback_speed_kph": 40,
+    "top_n_municipalities": 100,
+    "_comment": "Road-network access variant (src/site_selection_road_access.py). OSM drive network inside the county buffered by buffer_m; the committed screening rank is not modified."
+  },
+  "distance_crs": "EPSG:26913",
+  "stations_in_buffered_area": 1160,
+  "cells_total": 3509,
+  "cells_eligible": 2437,
+  "eligible_unreachable": 0,
+  "eligible_snap_far": 0,
+  "cell_snap_m_eligible": {
+    "min": 1.9,
+    "p25": 39.1,
+    "median": 62.5,
+    "p75": 94.5,
+    "p95": 195.08,
+    "max": 623.8
+  },
+  "nearest_any_km_eligible": {
+    "min": 0.011,
+    "p25": 0.408,
+    "median": 0.714,
+    "p75": 1.1,
+    "p95": 1.741,
+    "max": 2.882
+  },
+  "nearest_network_km_eligible": {
+    "min": 0.031,
+    "p25": 0.732,
+    "median": 1.165,
+    "p75": 1.679,
+    "p95": 2.579,
+    "max": 5.059
+  },
+  "nearest_drive_min_eligible": {
+    "min": 0.0,
+    "p25": 0.75,
+    "median": 1.29,
+    "p75": 1.9,
+    "p95": 2.952,
+    "max": 5.22
+  },
+  "detour_ratio_eligible": {
+    "min": 0.993,
+    "p25": 1.344,
+    "median": 1.522,
+    "p75": 1.882,
+    "p95": 3.65,
+    "max": 15.989
+  },
+  "eligible_nearest_station_changes": 893,
+  "rank_comparison_vs_straight_line": {
+    "network": {
+      "n_ranked": 2437,
+      "spearman": 0.9488,
+      "top25_overlap": 12,
+      "top10pct_size": 244,
+      "top10pct_overlap_share": 0.8156,
+      "median_abs_rank_change": 93.0,
+      "max_abs_rank_change": 1579
+    },
+    "drive_time": {
+      "n_ranked": 2437,
+      "spearman": 0.9484,
+      "top25_overlap": 12,
+      "top10pct_size": 244,
+      "top10pct_overlap_share": 0.8402,
+      "median_abs_rank_change": 90.0,
+      "max_abs_rank_change": 1355
+    }
+  },
+  "top100_municipalities": {
+    "straight_line": {
+      "Denver": 100
+    },
+    "network": {
+      "Denver": 100
+    },
+    "drive_time": {
+      "Denver": 100
+    }
+  },
+  "claims": [
+    "Road-network distance and free-flow drive time replace straight-line distance as evidence of charger proximity. They do not include traffic, congestion, parking, or charger availability.",
+    "OpenStreetMap is volunteer-mapped; speeds are tagged maxspeed where present and highway-type averages otherwise (40 km/h fallback for road types with no tagged speed). Drive times are free-flow estimates, not observed travel times.",
+    "Hexagon centres are snapped to the nearest drivable road node; the straight-line snap legs are added to the network distance but not to the drive time.",
+    "Only the access component changes. Demand, equity, eligibility, weights, and the tie-break rule are the committed Preliminary H3 Screening Rank values; the committed rank itself is not modified."
+  ]
+}
