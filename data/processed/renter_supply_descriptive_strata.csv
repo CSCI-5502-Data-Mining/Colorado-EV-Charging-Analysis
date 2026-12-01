@@ -1,0 +1,4 @@
+urban_class,n_zctas,renter_heavy_n,renter_heavy_share_of_class,renter_heavy_zero_supply_share,renter_heavy_median_ports_per_1000_hh,other_n,other_zero_supply_share,other_median_ports_per_1000_hh,spearman_within_class
+mixed,54,25,0.463,0.0,4.073,29,0.379,0.589,0.585
+rural_dominant,202,65,0.322,0.6,0.0,137,0.599,0.0,0.07
+urban_dominant,162,119,0.735,0.05,2.986,43,0.186,0.933,0.276

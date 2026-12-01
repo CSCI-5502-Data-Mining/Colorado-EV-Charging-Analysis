@@ -20,6 +20,18 @@
  .chart-legend{list-style:none;padding:0;margin:0.85rem 0 0;display:flex;flex-direction:column;gap:0.4rem;font-size:0.92rem;}
  .chart-legend li{display:flex;align-items:center;gap:0.55rem;}
  .chart-legend .swatch{width:12px;height:12px;border-radius:3px;display:inline-block;flex:0 0 auto;}
+ /* Scoped responsive layout for the Results & Conclusion research-question table only.
+    Below 640px each row becomes a stacked card with its header shown via data-label;
+    the element stays a real <table> so screen-reader/keyboard semantics are unchanged.
+    Desktop/tablet (>=640px) and all other tables are untouched. */
+ @media (max-width:639.98px){
+   .rq-table{min-width:0;width:100%;border-collapse:collapse;}
+   .rq-table thead{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;}
+   .rq-table tr{display:block;border:1px solid var(--line);border-radius:10px;margin:0 0 1rem;padding:0.25rem 0.9rem 0.6rem;background:#fff;}
+   .rq-table td{display:block;width:auto;border:0;border-bottom:1px solid var(--line);padding:0.7rem 0;}
+   .rq-table tr td:last-child{border-bottom:0;}
+   .rq-table td::before{content:attr(data-label);display:block;font-weight:700;font-size:0.82rem;letter-spacing:0.02em;text-transform:uppercase;color:var(--muted,#555);margin-bottom:0.25rem;}
+ }
 </style>
 </head>
 <body>
@@ -44,7 +56,7 @@
 <section class="hero">
 <div class="container hero-grid">
 <div>
-<p class="eyebrow">CSCI 5502 · Data Mining · Semester Project (Milestones 2 &amp; 3)</p>
+<p class="eyebrow">CSCI 5502 · Data Mining · Final Semester Project</p>
 <h1>Colorado EV Charging Access &amp; Adoption</h1>
 <p class="hero-text">
 Investigating where Colorado’s public EV charging network aligns with current demand and where gaps may remain for lower-income, renter-heavy, and rural communities.
@@ -331,7 +343,7 @@ The analysis table has <strong>one row per matched five-digit ZIP/ZCTA code</str
 <div class="visual-title">4 · Renter share vs public charging supply</div>
 <img src="figures/04_renter_vs_ports.png" alt="Scatter plot of renter-occupied share against public ports per 1,000 households for 283 codes, showing a weak upward trend." />
 <figcaption>
-<strong>n = 283 codes · Pearson r = 0.16.</strong> A weak positive association: codes with more renters show slightly more public port supply, consistent with public charging partly substituting for home charging. <em>Caveat:</em> renter share is a community aggregate.
+<strong>n = 283 codes · Pearson r = 0.16, on a restricted sample.</strong> This Milestone 2 statistic uses only codes with at least one public port (codes with no station were missing, not zero) from the unfiltered 1,161-code table, and one of the 283 is not a Colorado code. Among codes that have ports, more renters goes with slightly more supply; the statistic cannot say whether renter-heavy areas are more or less likely to have <em>any</em> public charging. The Colorado-wide comparison that keeps zero-supply codes is the 418-ZCTA descriptive analysis in the Results section below. <em>Caveat:</em> descriptive only; renter share is a community aggregate.
 </figcaption>
 </figure>
 
@@ -409,6 +421,7 @@ The distinction matters for equity. A model of <em>current</em> ownership favors
 <li><a href="#m-urban">Urban vs. rural, affordability</a></li>
 <li><a href="#m-limitations">Limitations</a></li>
 <li><a href="#m-conclusion">Conclusion</a></li>
+<li><a href="#results"><strong>Results &amp; Conclusion summary</strong></a></li>
 </ol>
 </nav>
 
@@ -586,7 +599,7 @@ K-Means over 418 Colorado codes (adoption rate, income, renter share, and verifi
 <figcaption>Demand (x) against public supply (y), colored by cluster. One group sits high on supply; the high-demand suburbs and the mainstream areas both sit low on supply.</figcaption>
 </figure>
 <p>
-<strong>Candidate underserved areas (RQ4).</strong> We flag a code as a <em>candidate</em> underserved area when it has <strong>demonstrated demand</strong> (adoption at or above the cohort median) together with <strong>thin public supply</strong> (ports per 1,000 households at or below the cohort median) - <em>low supply alone is not an underserved verdict.</em> This screens <strong>76 Colorado codes</strong>, of which <strong>25 also carry an equity flag</strong> (below-median income or above-median renter share). They concentrate in the high-adoption suburbs (cluster 1) and the mid-income mainstream (cluster 2). The full shortlist is in <code>data/processed/candidate_underserved_zctas.csv</code>.
+<strong>Candidate underserved areas (RQ4).</strong> We flag a code as a <em>candidate</em> underserved area when it has <strong>demonstrated demand</strong> (adoption at or above the cohort median) together with <strong>thin public supply</strong> (ports per 1,000 households at or below the cohort median) - <em>low supply alone is not an underserved verdict.</em> This screens <strong>76 Colorado codes</strong>, of which <strong>25 also carry an equity flag</strong> (below-median income or above-median renter share). They do <em>not</em> form one lower-income, renter-heavy cluster: 37 fall in the high-adoption affluent suburbs (cluster 1, mostly not equity-flagged) and 39 in the mid-income mainstream (cluster 2, where 22 of the equity flags sit). This binary 76-code screen is a different set from the composite ranking's 84-code top tier below — one is a demand/supply threshold test, the other a weighted demand+access+equity priority order. The full shortlist is in <code>data/processed/candidate_underserved_zctas.csv</code>.
 </p>
 
 <h3 id="m-ranking">ZCTA charging-need ranking (the planning track)</h3>
@@ -678,7 +691,7 @@ This is the concrete answer to the project's central question. The 84 highest-pr
 Reading the table: most top-tier areas have <em>zero</em> public ports (access = 0.83, the shared zero-supply percentile) paired with demonstrated demand and an equity signal. The mix varies - 81430 and 80220 are demand-driven, while 80521 and 80729 are equity-driven - which is exactly the demand-vs-equity balance the composite is meant to surface. Tier is the defensible unit; the exact order within the top 12 is not meaningful to the decimal (see the stability note above).
 </p>
 <p>
-<strong>⚠ Special-use areas flagged.</strong> The top-ranked ZCTA, <strong>80840, is the U.S. Air Force Academy</strong> - an institutional area, not an ordinary residential community. Its inputs are distorted accordingly: 100% renter-occupied housing and about 9.5 persons per household (vs. a cohort norm near 2.4), reflecting group quarters / military housing. So its "100% renter, zero public ports" profile drives a high equity + access score for reasons that do not mean the general public would be served by a new public charger there. A documented, reproducible rule (renter share = 100% <em>or</em> persons-per-household &gt; 5) flags <strong>three such ZCTAs</strong> (80840, 81062, 80902); they are <em>kept</em> in the ranking with a <code>special_use_flag</code> column rather than deleted, so the result is transparent. Before treating any flagged area as a top candidate, verify access restrictions, the renter-share denominator, and whether sited chargers would serve the public. The 81 non-flagged tier-1 ZCTAs are unaffected.
+<strong>⚠ Special-use areas flagged.</strong> The top-ranked ZCTA, <strong>80840, is the U.S. Air Force Academy</strong> - an institutional area, not an ordinary residential community. Its inputs are distorted accordingly: 100% renter-occupied housing and about 9.5 persons per household (vs. a cohort norm near 2.4), reflecting group quarters / military housing. So its "100% renter, zero public ports" profile drives a high equity + access score for reasons that do not mean the general public would be served by a new public charger there. A documented, reproducible rule (renter share = 100% <em>or</em> persons-per-household &gt; 5) flags <strong>three such ZCTAs</strong> (80840, 81062, 80902); they are <em>kept</em> in the ranking with a <code>special_use_flag</code> column rather than deleted, so the result is transparent. Before treating any flagged area as a top candidate, verify access restrictions, the renter-share denominator, and whether sited chargers would serve the public. Two of the three (80840 and 81062) are in tier 1 and one (80902) is in tier 2; the 82 non-flagged tier-1 ZCTAs are unaffected.
 </p>
 
 <h3 id="m-urban">Urban vs. rural charging, and renter affordability (supporting questions)</h3>
@@ -732,10 +745,79 @@ Each Colorado ZCTA is classified by its <strong>official Census-2020 urban popul
 Our analysis identifies Colorado communities that may need additional public EV charging infrastructure by comparing EV adoption, existing charging availability, income, and housing characteristics. The priority scores highlight areas where charging demand and equity needs may not be fully supported by the current network, and these findings can help guide future charging-infrastructure planning.
 </p>
 <p>
-To be clear about what is and is not established: we have <strong>answered</strong> the factors question (income is the dominant measurable correlate of adoption; renter share and supply add little predictive power), the adoption-vs-supply and urban-vs-rural comparisons (rural areas lack <em>coverage</em> more than total ports; urban renters face the highest cost burden), and the underserved-identification question (a transparent, equity-aware ZCTA priority ranking reported as broad tiers). What we <strong>do not</strong> claim: that these are the objectively best places to build, that installing a charger would raise adoption, or that the regression generalizes beyond the ~17 Colorado ZIP3 groups it was validated on. The urban/rural result is a ZCTA-level comparison, not a per-charger geospatial classification. Establishing which specific sites would deliver the most benefit is the goal of the future H3 resolution-10 analysis, which adds finer population, road-access, existing-coverage, and electrical-feasibility data.
+To be clear about what is and is not established: we have <strong>answered</strong> the factors question (income is the dominant measurable correlate of adoption; renter share and supply add little predictive power), the adoption-vs-supply and urban-vs-rural comparisons (rural areas lack <em>coverage</em> more than total ports; urban renters face the highest cost burden), and the underserved-identification question (a transparent, equity-aware ZCTA priority ranking reported as broad tiers). What we <strong>do not</strong> claim: that these are the objectively best places to build, that installing a charger would raise adoption, or that the regression generalizes beyond the ~17 Colorado ZIP3 groups it was validated on. The urban/rural result is a ZCTA-level comparison, not a per-charger geospatial classification. The Milestone 4 extension refines the statewide prioritization to H3 hexagons within Boulder and Denver counties and adds a road-network robustness check; establishing which specific sites would deliver the most benefit still needs charger usability, observed utilization, and electrical-feasibility data that this project does not yet have.
 </p>
 <p class="note">
 Reproducible path: <code>pip install -r requirements.txt</code>, then <code>python src/prepare_modeling.py</code> → <code>python src/train_regression.py</code> → <code>python src/cluster_communities.py</code> → <code>python src/rank_need.py</code> regenerate the modeling metrics and figures (06–13). The supporting analysis adds <code>python src/fetch_urban_affordability.py</code> (live Census fetch; needs a free API key) → <code>python src/urban_rural_affordability.py</code> (figures 14–15). To redraw figures from the committed results without refitting or a Census key: <code>python src/train_regression.py --figures-only</code> (06, 09) and <code>python src/urban_rural_affordability.py --figures-only</code> (14–15). Offline checks: <code>python -m unittest discover -s tests</code>. See the repository <code>README.md</code>.
+</p>
+</div>
+</section>
+
+<section id="results" class="section alt">
+<div class="container narrow">
+<p class="section-kicker">Results &amp; Conclusion</p>
+<h2>What the project found</h2>
+<p>
+This section gives the direct answers to the four research questions, then states what the project established and what it did not. Every figure here is reproduced from the committed outputs in <code>data/processed/</code> and <code>results/</code>; the detailed derivations are in the <a href="#models">Models &amp; Evaluation</a> section above.
+</p>
+
+<div class="table-wrap">
+<table class="rq-table">
+<thead>
+<tr><th>Research question</th><th>Direct answer</th><th>Key evidence</th></tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="Research question"><strong>RQ1</strong> — How do income and housing relate to adoption and charger availability?</td>
+<td data-label="Direct answer">Three distinct pieces of evidence. <em>Regression (adoption):</em> income is the strongest measurable correlate of observed EV adoption; adding renter share, population, and households does not reliably improve geographic prediction. <em>Descriptive (availability; exploratory):</em> in the 418-ZCTA modeling cohort, renter-heavy ZCTAs (renter share at or above the cohort median) are <em>not</em> under-supplied: 21.5% of them (n&nbsp;=&nbsp;209) have no public charging vs 48.3% of the others (n&nbsp;=&nbsp;209), and renter share and ports per 1,000 households have Spearman&nbsp;ρ&nbsp;=&nbsp;0.345. Much of this is urban composition: the association falls to a partial ρ&nbsp;=&nbsp;0.21 after controlling for urban share, and among rural-dominant ZCTAs the two groups look alike (about 60% zero-supply in each). This is descriptive and not causal; it does not measure home-charging access, unmet demand, or utilization. <em>Equity motivation (renters):</em> the Colorado NEVI Plan notes that renters and multifamily residents are less likely to have a dedicated parking space or shared charging, so public charging may matter more to them — this motivates weighting renter share in the planning ranking; it is not a result we measured.</td>
+<td>Selected model nested MAE <strong>26.84</strong> (procedure-level) vs income-only 27.78 and mean baseline 48.95; held-out test MAE 23.01, R²&nbsp;0.134. Two-feature and four-feature random forests are statistically indistinguishable (paired-fold t, p&nbsp;=&nbsp;0.68). Renter share vs supply (418-ZCTA cohort): Spearman 0.345 (ZIP3-cluster bootstrap 95% CI 0.25–0.45), partial ρ 0.21 given urban share. (The earlier Milestone 2 r&nbsp;=&nbsp;0.16, n&nbsp;=&nbsp;283, used only codes with at least one public port.) Renter cost burden: <strong>median across the 437 of 500 ZCTAs with valid B25070 data is 51.1%</strong> (54.2% among urban-dominant ZCTAs); this is a median of per-ZCTA shares, not a statewide household-weighted rate (the household-weighted estimate over those ZCTAs is ~53%). <code>results/best_config.json</code>, <code>renter_supply_descriptive.json</code>, <code>urban_rural_affordability_report.json</code>.</td>
+</tr>
+<tr>
+<td data-label="Research question"><strong>RQ2</strong> — Which areas have high adoption relative to available ports?</td>
+<td data-label="Direct answer">A transparent demand+access+equity need ranking, reported as five broad priority tiers rather than exact ranks. A clustering screen separately flags <strong>76 candidate-underserved ZCTAs</strong> (adoption at/above the median <em>and</em> ports at/below the median); the composite ranking's top tier is a <strong>distinct set of 84 ZCTAs</strong> — the two are different screens, not the same list.</td>
+<td data-label="Key evidence">Tier membership stable under bootstrap (0.97 retention; median percentile movement 0.024). 146 of 418 cohort ZCTAs tie at zero supply, so only broad tiers are defensible. <code>need_ranking.csv</code>, <code>need_ranking_report.json</code>, <code>candidate_underserved_zctas.csv</code>. Figures 12–13.</td>
+</tr>
+<tr>
+<td data-label="Research question"><strong>RQ3</strong> — How does port density differ between urban and rural areas?</td>
+<td data-label="Direct answer">Total public ports per 1,000 households are <em>similar</em> across classes (urban-dominant 3.36, mixed 3.25, rural-dominant 3.15). The real differences are coverage and mix: <strong>64% of rural-dominant ZCTAs have no public charging vs 10% of urban-dominant</strong>, and local Level&nbsp;2 density falls from urban (2.68) to rural (1.96). Rural DC-fast density is higher (1.20 vs 0.65); a highway-corridor explanation is plausible but is <em>not</em> tested here, because this analysis does not locate chargers relative to roads.</td>
+<td data-label="Key evidence">Household-weighted densities over 500 Colorado ZCTAs (477 classified, 23 unclassified). Zero-supply direction robust to household floors; magnitude partly a small-area effect. <code>urban_rural_affordability_report.json</code>. Figure 14.</td>
+</tr>
+<tr>
+<td data-label="Research question"><strong>RQ4</strong> — Which areas combine high expected demand and limited access?</td>
+<td data-label="Direct answer">Candidate-underserved areas occur in <strong>more than one community type</strong>, not a single cluster: 37 fall in the high-income, high-adoption, thin-supply group (cluster&nbsp;1) and 39 in the large lower-income, lower-adoption group (cluster&nbsp;2, where 22 also carry an equity flag). The equity-weighted composite ranking narrows this to an 84-ZCTA top tier covering roughly 546,000 households (~228,000 renter households).</td>
+<td data-label="Key evidence">K-Means k&nbsp;=&nbsp;3 (silhouette 0.40; bootstrap mean ARI 0.74). <code>cluster_profiles.json</code>, <code>need_ranking_report.json</code>. Figures 10–11, 13.</td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<h3>The equity ranking is a trade-off, not a uniform improvement</h3>
+<p>
+Comparing the access-only tied zero-supply group (146 ZCTAs) with the composite top tier (84 ZCTAs), the composite is distinctly more <strong>renter-heavy</strong> — its renter-heavy share rises from <strong>31% to 64%</strong> — but its <strong>lower-income</strong> share <em>falls</em> from <strong>64% to 49%</strong>. The composite shifts priority toward renter-heavy communities — included on the equity rationale that renters tend to have less access to home charging — at the cost of a lower low-income share than pure charging scarcity would select. Which ranking is "more equitable" depends on the definition of need a planner adopts; the project reports both rather than claiming one dominates.
+</p>
+
+<h3>Two geographic scales: statewide ZCTA prioritization and county H3 screening</h3>
+<p>
+The statewide <strong>ZCTA need ranking</strong> and the county-level <strong>Preliminary H3 Screening Rank</strong> answer related questions at different scales. The ZCTA ranking asks <em>which Colorado communities</em> most combine demand, limited access, and equity need, using EV registrations per household and public ports per household over all 418 rankable codes. The H3 screening asks <em>where within Boulder and Denver counties</em> a finer-grained screen points, using 2020 occupied housing units within an 800&nbsp;m catchment and straight-line distance to the nearest station over ~175&nbsp;m hexagons. They share the same three-component, within-area percentile design but operate at <strong>different geographic scales and with different inputs and weights</strong> (40/35/25 for H3 over ~175&nbsp;m hexagons vs 33/34/33 for the ZCTA ranking over whole ZCTAs), so their ranks are <strong>not directly interchangeable</strong>: a hexagon rank and a ZCTA rank measure different things over different units, and every hexagon in a ZCTA inherits that ZCTA's single Milestone 3 rank. The two are best read as complementary views — statewide prioritization and within-county screening — rather than one validating the other. A coarse, tie-dominated rank correlation between them, with sample sizes and the caveat that it is not computed by the committed pipeline, is recorded in <code>docs/limitations.md</code> (item&nbsp;24). The H3 work refines the statewide result for two counties; it does not replace it. See the <a href="site-selection.html">interactive site-selection page</a>.
+</p>
+
+<h3>Road-network robustness check on the H3 access measure</h3>
+<p>
+The committed H3 screening score uses <strong>straight-line</strong> distance to the nearest public station. A separate robustness analysis (<code>src/site_selection_road_access.py</code>, OpenStreetMap drive network retrieved 2026-11-30) recomputes <em>only</em> the access component from road-network distance and free-flow drive time and re-ranks, leaving the committed score, demand, equity, weights, and eligibility unchanged. Road distances are naturally longer than straight-line (median 1.50 vs 0.83&nbsp;km in Boulder, 1.17 vs 0.71&nbsp;km in Denver), and for 40% of Boulder cells and 37% of Denver cells the nearest station by road is a different station. Despite that, <strong>the priority groups largely hold</strong>: Spearman between the road-based and straight-line ranks is <strong>0.93 in Boulder County and 0.95 in Denver County</strong>, and about <strong>80% (Boulder) and 82% (Denver) of top-10% hexagons stay in the top 10%</strong>. The exact top of the list is less stable — only 12 of Denver's top 25 hexagons stay in the top 25 — which is further reason to read the output as priority groups, not exact cell ranks. This is a sensitivity check on the distance input; it does not turn the committed straight-line score into a road-based score, and it does not establish actual charger utilization or buildability. Details are in <code>road_access_report_r9.json</code> and limitations item&nbsp;25.
+</p>
+
+<h3>Conclusion</h3>
+<p>
+The project identifies Colorado communities that may most need additional public EV charging by combining observed EV adoption, existing public charging supply, income, and housing characteristics into a transparent, equity-aware priority ranking, and it refines that statewide view to H3 hexagons within two counties as a preliminary screen.
+</p>
+<p>
+<strong>What the project establishes.</strong> Income is the dominant measurable correlate of adoption (RQ1); the adoption-vs-supply (RQ2) and urban-vs-rural (RQ3) comparisons hold, with rural Colorado short on <em>coverage</em> and local Level&nbsp;2 rather than total ports; and candidate-underserved areas span multiple community types, which an equity-weighted ranking reprioritizes toward renter-heavy communities (RQ4). The H3 extension and its road-network robustness check show the county-level priority <em>groups</em> are stable even when distance is measured along roads.
+</p>
+<p>
+<strong>What the project does not establish.</strong> These are not causal effects — no evidence that adding a charger raises adoption. No ZCTA or hexagon is a confirmed or buildable site: there is no observed charging-utilization data, and the rankings carry no such guarantee. The regression's geographic generalization is limited and unproven beyond the ~17 Colorado ZIP3 groups it was validated on. The urban/rural result is a ZCTA-level comparison, not a per-charger geospatial classification, and the higher rural DC-fast density is an untested hypothesis.
+</p>
+<p>
+<strong>Practical implication.</strong> For a planner, the output narrows <em>where to look next</em>: a defensible set of priority tiers statewide and preliminary screening groups within two counties, each with its demand, access, and equity contributions visible and auditable. The most meaningful next step is to add charger usability and observed utilization, road-network and site feasibility (land, parking, permitting, grid capacity), and a documented population-allocation method, so a screening group can become a validated siting recommendation.
 </p>
 </div>
 </section>
@@ -942,7 +1024,7 @@ that apply to real-world problems. He is especially interested in applying data 
 
 <footer>
 <div class="container footer-inner">
-<span>CSCI 5502 · Semester Group Project · Milestones 2 &amp; 3</span>
+<span>CSCI 5502 · Final Semester Group Project</span>
 <span>Eddie Strand · Snehal Bhatnagar · Abdullah Bharde</span>
 </div>
 </footer>

@@ -1,0 +1,19 @@
+\begin{table}[t]
+\caption{Sensitivity of the Preliminary H3 Screening Rank. Spearman and top-25 overlap are against each county's committed rank. The ordering is stable to equal weights and to the catchment radius but responds strongly to dropping a component, which is why the weights are labeled proposed and the output reported as priority groups.}
+\label{tab:h3sens}
+\small
+\begin{tabular}{@{}llcc@{}}
+\toprule
+County & Variant & $\rho$ vs base & Top-25 kept \\
+\midrule
+Boulder & equal weights & 0.97 & 25 \\
+Boulder & demand weight = 0 & 0.56 & 0 \\
+Boulder & access weight = 0 & 0.69 & 0 \\
+Boulder & catchment 1600 m & 0.91 & 18 \\
+Denver & equal weights & 0.99 & 22 \\
+Denver & demand weight = 0 & 0.61 & 5 \\
+Denver & access weight = 0 & 0.73 & 10 \\
+Denver & catchment 1600 m & 0.87 & 12 \\
+\bottomrule
+\end{tabular}
+\end{table}

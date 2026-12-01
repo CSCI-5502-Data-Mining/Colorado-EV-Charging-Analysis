@@ -1,0 +1,17 @@
+\begin{table*}[t]
+\caption{Data sources actually used. Vintages differ, so every comparison is descriptive.}
+\label{tab:sources}
+\small
+\begin{tabular}{@{}p{3.1cm}p{4.6cm}p{3.9cm}p{4.3cm}@{}}
+\toprule
+Source & Vintage and size & Variables used & Role \\
+\midrule
+Atlas EV Hub (DMV registrations) & Latest snapshot 2026-07-07 (file downloaded 2026-10-15); 215,105 vehicles, all classes & Registrations by ZIP & Observed adoption (EVs per 1,000 households) \\
+U.S. DOE AFDC station download & 2026-10-15; 2,910 public electric stations, 7,932 ports (L1+L2+DC fast) & Location, ZIP, port counts by level & Public supply; distance to nearest station \\
+Census ACS 5-year & 2020--2024 estimates (released Jan.~2026) & B01003, B19013, B25003 (households, renters), B25070 (rent burden) & Income, renter share, household denominator, cost burden \\
+Census 2020 DHC (P2) & 2020 decennial & Urban/rural population & ZCTA urban class \\
+Census 2020 PL 94-171, TIGER/Line & 2020 blocks, counties, ZCTAs & Occupied housing units, boundaries & H3 demand catchment; county and ZCTA geometry \\
+OpenStreetMap drive network & Retrieved 2026-11-30 & Road geometry and speeds & Road-network robustness check only \\
+\bottomrule
+\end{tabular}
+\end{table*}
