@@ -52,3 +52,13 @@ data/processed/site_selection/*/*_r10.*
 site-selection/data/*_r10.json
 !figures/17_site_selection_boulder_county_map.png
 !figures/18_site_selection_denver_county_map.png
+
+# LaTeX build artifacts for the final report (keep .tex, .bib, .pdf, figures, tables)
+report/*.aux
+report/*.log
+report/*.out
+report/*.blg
+report/*.bbl
+report/*.synctex.gz
+report/*build*.log
+report/bibtex.log

@@ -178,7 +178,7 @@ def build():
         VINT['ev'], 'Summing stacked snapshots would double-count vehicles; only the latest-snapshot rows are used.', S3)
     J_E('afdcPrivate', 'Private-access station rows in the raw AFDC file (excluded)', 'rows', 'clean', 'afdc_access_counts.private', 'int',
         'Raw AFDC download', VINT['afdc'], '', S3)
-    J_E('afdcBlankL1', 'Stations with a blank Level-1 port count', 'stations', q, 'afdc_missing_l1_ports_rows', 'int', 'Filtered AFDC stations', VINT['afdc'],
+    J_E('afdcBlankLone', 'Stations with a blank Level-1 port count', 'stations', q, 'afdc_missing_l1_ports_rows', 'int', 'Filtered AFDC stations', VINT['afdc'],
         'A blank is treated as zero when another level is reported (documented assumption).', S3)
     J_E('afdcBlankDc', 'Stations with a blank DC-fast port count', 'stations', q, 'afdc_missing_dcfc_ports_rows', 'int', 'Filtered AFDC stations', VINT['afdc'],
         'Same assumption.', S3)
@@ -231,6 +231,34 @@ def build():
         E(f'testMae{k}Income', f'Held-out test MAE, {name.replace("_", "-")} ZCTAs', 'EVs per 1,000 hh', v['MAE'], 'f1', best,
           f'selection.held_out_test_subgroup_MAE.{name}.MAE', f'n = {v["n"]} of 89 held-out ZCTAs (median split of cohort income)',
           VINT['mix'], 'Error scales with the adoption level, which is higher in higher-income areas.', S6)
+    # ---- grouped vs random CV (leakage demonstration) + per-group held-out detail (Sec 4/6) --------
+    rf_g = get(F['reg'][0], 'results.random_forest.grouped_cv')
+    rf_r = get(F['reg'][0], 'results.random_forest.random_cv')
+    E('rfGroupedMae', 'Four-feature forest grouped-CV MAE (development script)', 'EVs per 1,000 hh', rf_g['MAE'], 'f2', 'reg',
+      'results.random_forest.grouped_cv.MAE', 'ZIP3 GroupKFold on the training partition', VINT['mix'],
+      'Grouped CV is higher than random CV, showing spatial leakage in a naive split.', S4)
+    E('rfRandomMae', 'Four-feature forest random-CV MAE (development script)', 'EVs per 1,000 hh', rf_r['MAE'], 'f2', 'reg',
+      'results.random_forest.random_cv.MAE', 'Random KFold on the training partition', VINT['mix'],
+      'Optimistic because neighboring ZCTAs leak across folds.', S4)
+    g_ = get(F['diag'][0], 'check3_test_by_zip3_group.per_zip3_group')
+    best_g = min(g_.items(), key=lambda kv: kv[1]['R2_rf'])
+    worst_g = max(g_.items(), key=lambda kv: kv[1]['R2_rf'])
+    E('groupWorstName', 'Held-out ZIP3 group with the lowest R-squared', 'ZIP3', int(best_g[0]), 'int', 'diag',
+      'check3_test_by_zip3_group.per_zip3_group (min R2_rf)', 'Four held-out ZIP3 groups', VINT['mix'], 'Small n per group (18-25).', S6)
+    E('groupWorstRsq', 'Lowest held-out group R-squared', 'unitless', best_g[1]['R2_rf'], 'f2', 'diag',
+      f'check3_test_by_zip3_group.per_zip3_group.{best_g[0]}.R2_rf', f"n={best_g[1]['n']}", VINT['mix'],
+      'Negative R-squared on a low-variance slice; MAE still beats the mean baseline.', S6)
+    E('groupBestName', 'Held-out ZIP3 group with the highest R-squared', 'ZIP3', int(worst_g[0]), 'int', 'diag',
+      'check3_test_by_zip3_group.per_zip3_group (max R2_rf)', 'Four held-out ZIP3 groups', VINT['mix'], '', S6)
+    E('groupBestRsq', 'Highest held-out group R-squared', 'unitless', worst_g[1]['R2_rf'], 'f2', 'diag',
+      f'check3_test_by_zip3_group.per_zip3_group.{worst_g[0]}.R2_rf', f"n={worst_g[1]['n']}", VINT['mix'], '', S6)
+    g811 = g_.get('811')
+    if g811:
+        E('groupEllevenRf', 'Held-out MAE in ZIP3 811 (selected forest)', 'EVs per 1,000 hh', g811['MAE_rf'], 'f1', 'diag',
+          'check3_test_by_zip3_group.per_zip3_group.811.MAE_rf', f"n={g811['n']}", VINT['mix'], '', S6)
+        E('groupEllevenMean', 'Held-out MAE in ZIP3 811 (mean baseline)', 'EVs per 1,000 hh', g811['MAE_mean'], 'f1', 'diag',
+          'check3_test_by_zip3_group.per_zip3_group.811.MAE_mean', f"n={g811['n']}", VINT['mix'],
+          'The forest more than halves the error here despite the negative R-squared.', S6)
     J_E('pairedP', 'Paired t-test, two- vs four-feature forest, five outer folds', 'p-value', 'diag', 'check4_paired_folds.paired_t_pvalue',
         'f2', 'Five paired outer folds', VINT['mix'], 'Five folds cannot establish equivalence; they only fail to show a difference.', S5)
     J_E('incomeImportance', 'RF importance of median income (four-feature candidate)', 'share of importance', 'reg',
@@ -360,10 +388,10 @@ def build():
     E('candInTopTier', 'Candidate-underserved ZCTAs that are also in composite tier 1', 'ZCTAs', int(cand_['zcta'].isin(need_.loc[need_['tier_composite'] == 1, 'zcta']).sum()), 'int',
       'data/processed/candidate_underserved_zctas.csv + need_ranking.csv', 'intersection(candidate zcta, tier_composite == 1)', '76 candidates vs 84 tier-1 ZCTAs', VINT['mix'],
       'The threshold screen and the weighted ranking overlap but are different sets.', S5, 'python src/cluster_communities.py && python src/rank_need.py')
-    top12 = need_.sort_values('rank_composite').head(12)
-    E('topTwelveZero', 'Zero-port ZCTAs among the 12 highest composite scores', 'ZCTAs of 12', int((top12['ports_per_1000_households'] == 0).sum()), 'int',
-      'data/processed/need_ranking.csv', 'sort rank_composite, head(12), ports_per_1000_households == 0', 'Twelve highest composite scores', VINT['mix'],
-      'Order within tier 1 is not meaningful; this describes the group.', S5, 'python src/rank_need.py')
+    top10 = need_.sort_values('rank_composite').head(10)
+    E('topTenZero', 'Zero-port ZCTAs among the 10 highest composite scores (the T4 rows)', 'ZCTAs of 10', int((top10['ports_per_1000_households'] == 0).sum()), 'int',
+      'data/processed/need_ranking.csv', 'sort rank_composite, head(10), ports_per_1000_households == 0', 'Ten highest composite scores (Table 4)', VINT['mix'],
+      'Order within tier 1 is not meaningful; this describes the group shown in Table 4.', S5, 'python src/rank_need.py')
     # ---- need ranking (RQ2/RQ4) ----------------------------------------------
     nj = F['need'][0]
     ec = 'equity_comparison'
@@ -400,6 +428,20 @@ def build():
       'A top-N set, not a full priority group; used only to illustrate the demand-only failure mode.', S5)
     E('equityHeavyIncome', 'Mean income of the top-30 set under equity-heavy weights', 'USD', wsn['equity_heavy']['top_mean_income'], 'int', 'need',
       'weight_sensitivity[equity_heavy].top_mean_income', 'Top-30 set under weights 0.2/0.2/0.6', VINT['acs'], 'as above', S5)
+    wsn2 = {s['emphasis']: s for s in get(nj, 'weight_sensitivity')}
+    for emph, tag in (('demand_heavy', 'Demand'), ('access_heavy', 'Access'), ('equity_heavy', 'Equity'), ('equal_thirds', 'Equal')):
+        E(f'zrho{tag}', f'Spearman of the composite rank under {emph} weights vs base', 'rho', wsn2[emph]['spearman_vs_base'], 'f2', 'need',
+          f'weight_sensitivity[{emph}].spearman_vs_base', ns, VINT['mix'], 'The weights are fixed a priori; this reports sensitivity, not a tuned choice.', S5)
+        E(f'zlowinc{tag}', f'Top-30 lower-income share under {emph} weights', 'share', wsn2[emph]['top_share_lower_income'], 'pct0', 'need',
+          f'weight_sensitivity[{emph}].top_share_lower_income', 'Top-30 set', VINT['acs'], '', S5)
+        E(f'zrenter{tag}', f'Top-30 renter-heavy share under {emph} weights', 'share', wsn2[emph]['top_share_renter_heavy'], 'pct0', 'need',
+          f'weight_sensitivity[{emph}].top_share_renter_heavy', 'Top-30 set', VINT['acs'], '', S5)
+    E('subHigherSelMae', 'Selected forest out-of-fold MAE, higher-income subgroup', 'EVs per 1,000 hh', exps['rf_income_renter']['subgroup_oof_MAE']['higher_income']['MAE'], 'f1', best,
+      'experiments[rf_income_renter].subgroup_oof_MAE.higher_income.MAE', 'Nested outer folds', VINT['mix'], 'Error scales with the adoption level.', S6)
+    E('subRenterSelMae', 'Selected forest out-of-fold MAE, renter-heavy subgroup', 'EVs per 1,000 hh', exps['rf_income_renter']['subgroup_oof_MAE']['renter_heavy']['MAE'], 'f1', best,
+      'experiments[rf_income_renter].subgroup_oof_MAE.renter_heavy.MAE', 'Nested outer folds', VINT['mix'], '', S6)
+    E('subOwnerSelMae', 'Selected forest out-of-fold MAE, owner-heavy subgroup', 'EVs per 1,000 hh', exps['rf_income_renter']['subgroup_oof_MAE']['owner_heavy']['MAE'], 'f1', best,
+      'experiments[rf_income_renter].subgroup_oof_MAE.owner_heavy.MAE', 'Nested outer folds', VINT['mix'], '', S6)
     ca = 'coverage_audit'
     J_E('notRankable', 'Colorado codes that cannot be ranked', 'codes', 'need', f'{ca}.not_rankable', 'int', '500 Colorado codes', VINT['mix'],
         'Missing income/renter data or under 100 households; mostly small and rural.', S5)
@@ -418,6 +460,25 @@ def build():
     J_E('specialUseTop', 'Special-use ZCTAs in tier 1', 'ZCTAs', 'need', 'special_use_audit.n_flagged_in_tier1', 'int', 'as above', VINT['acs'],
         '80840 (U.S. Air Force Academy) and 81062 are tier 1; 80902 is tier 2.', S5)
     # ---- urban/rural (RQ3) --------------------------------------------------
+    rbc = get(F['ur'][0], 'renter_cost_burden.by_urban_class')
+    for key, tag in (('urban_dominant', 'Urban'), ('mixed', 'Mixed'), ('rural_dominant', 'Rural')):
+        E(f'burdenHw{tag}', f'Household-weighted renter cost burden, {tag.lower()} ZCTAs with valid B25070', 'share',
+          rbc[key]['household_weighted_estimate'], 'pct0', 'ur', f'renter_cost_burden.by_urban_class.{key}.household_weighted_estimate',
+          f"{key.replace('_',' ')} ZCTAs with valid ACS rent data", VINT['acs'],
+          'Covers only ZCTAs with valid data; ACS margins are large for small renter populations.', S5)
+    cae = get(F['need'][0], 'coverage_audit.exclusion_reasons_not_mutually_exclusive')
+    E('exclIncome', 'Not-rankable codes missing median income', 'codes', cae['missing_median_income'], 'int', 'need',
+      'coverage_audit.exclusion_reasons_not_mutually_exclusive.missing_median_income', '82 not-rankable codes', VINT['acs'],
+      'Reasons overlap; a code can fail several.', S5)
+    E('exclFloor', 'Not-rankable codes below the 100-household floor', 'codes', cae['below_household_floor_100'], 'int', 'need',
+      'coverage_audit.exclusion_reasons_not_mutually_exclusive.below_household_floor_100', '82 not-rankable codes', VINT['acs'], '', S5)
+    E('exclAdoption', 'Not-rankable codes missing an adoption rate', 'codes', cae['missing_adoption_rate'], 'int', 'need',
+      'coverage_audit.exclusion_reasons_not_mutually_exclusive.missing_adoption_rate', '82 not-rankable codes', VINT['mix'], '', S5)
+    aot = get(F['need'][0], 'equity_comparison.access_only_tier1_full')
+    E('accessTierOneN', 'Access-only tier-1 size (full priority group)', 'ZCTAs', get(F['need'][0], 'equity_comparison.group_sizes.access_only_tier1'), 'int', 'need',
+      'equity_comparison.group_sizes.access_only_tier1', ns, VINT['mix'], 'Larger than the tied zero-supply block because the tier absorbs the ties.', S5)
+    E('accessTierOneRenter', 'Renter-heavy share, access-only tier-1 (full group)', 'share', aot['share_renter_heavy'], 'pct0', 'need',
+      'equity_comparison.access_only_tier1_full.share_renter_heavy', 'n=167', VINT['acs'], '', S5)
     cb = 'charging_by_urban_class'
     for key, tag in (('urban_dominant', 'Urban'), ('mixed', 'Mixed'), ('rural_dominant', 'Rural')):
         s = f'{tag.lower()}-dominant ZCTAs' if key != 'mixed' else 'mixed ZCTAs'
@@ -467,6 +528,8 @@ def build():
         for sc_, nm in (('equal', 'Equal'), ('no_demand', 'NoDemand'), ('no_access', 'NoAccess'), ('no_equity', 'NoEquity')):
             E(f'hthree{tag}Ws{nm}', f'{area}: Spearman vs base rank, weight scenario "{sc_}"', 'rho', ws[sc_]['spearman_vs_base'], 'f2', cov,
               f'screening.weight_sensitivity[{sc_}].spearman_vs_base', f'{area} County eligible cells', 'config 2026-11', 'Proposed weights are not validated; this shows sensitivity, not correctness.', S7)
+        E(f'hthree{tag}NoDemandTopTwentyfive', f'{area}: top-25 overlap with base under the no-demand weights', 'cells of 25', ws['no_demand']['top25_overlap'], 'int', cov,
+          'screening.weight_sensitivity[no_demand].top25_overlap', f'{area} County top 25', 'config 2026-11', 'Dropping demand reshuffles the exact top set.', S7)
         oth = get(F[cov][0], 'screening.other_sensitivity')
         rad = min(o['spearman_vs_base'] for o in oth if 'radius' in o['variant'])
         flo = min(o['spearman_vs_base'] for o in oth if 'floor' in o['variant'])
@@ -556,6 +619,62 @@ def write_tables():
                      f"{by[c]['n_candidate_underserved']} ({by[c]['n_also_equity_flagged']}) \\\\")
     lines += ['\\bottomrule', '\\end{tabular}', '\\end{table}']
     (T / 'T3_clusters.tex').write_text('\n'.join(lines) + '\n')
+    # ---- T5: ZCTA ranking weight sensitivity -----------------------------------------
+    wsn = get(F['need'][0], 'weight_sensitivity')
+    lines = ['\\begin{table}[t]',
+             '\\caption{Sensitivity of the ZCTA need ranking to the composite weights. Each row re-ranks all \\cohortN ZCTAs '
+             'under alternative (demand, access, equity) weights and compares the top-30 set with the base weights '
+             '(\\weightDemand/\\weightAccess/\\weightEquity). Equal thirds is nearly identical to the base; the extremes diverge, '
+             'which is why the weights are reported as a transparent choice with this table rather than tuned.}',
+             '\\label{tab:zweights}', '\\small', '\\setlength{\\tabcolsep}{3.5pt}', '\\begin{tabular}{@{}lcccc@{}}', '\\toprule',
+             'Weights (d/a/e) & $\\rho$ vs base & Top-30 & Low-inc. & Renter \\\\', '\\midrule',
+             f"{wd}/{wa}/{we} (base) & 1.00 & 30 & 70\\% & 77\\% \\\\".format() if False else
+             '0.33/0.34/0.33 (base) & 1.00 & 30 & 70\\% & 77\\% \\\\']
+    labmap = {'demand_heavy': '0.60/0.20/0.20', 'access_heavy': '0.20/0.60/0.20', 'equity_heavy': '0.20/0.20/0.60', 'equal_thirds': '0.33/0.33/0.33'}
+    for row in wsn:
+        e = row['emphasis']
+        lines.append(f"{labmap[e]} & {row['spearman_vs_base']:.2f} & {row['top_n_overlap_with_base']} & "
+                     f"{row['top_share_lower_income']*100:.0f}\\% & {row['top_share_renter_heavy']*100:.0f}\\% \\\\")
+    lines += ['\\bottomrule', '\\end{tabular}', '\\end{table}']
+    (T / 'T5_zweights.tex').write_text('\n'.join(lines) + '\n')
+
+    # ---- T6: H3 weight/parameter sensitivity -----------------------------------------
+    rows6 = []
+    for area, cov in (('Boulder', 'bcov'), ('Denver', 'dcov')):
+        ws = {r['scenario']: r for r in get(F[cov][0], 'screening.weight_sensitivity')}
+        oth = {o['variant']: o for o in get(F[cov][0], 'screening.other_sensitivity')}
+        rows6.append((area, 'equal weights', ws['equal']['spearman_vs_base'], ws['equal']['top25_overlap']))
+        rows6.append((area, 'demand weight = 0', ws['no_demand']['spearman_vs_base'], ws['no_demand']['top25_overlap']))
+        rows6.append((area, 'access weight = 0', ws['no_access']['spearman_vs_base'], ws['no_access']['top25_overlap']))
+        rad = [o for k, o in oth.items() if '1600' in k][0]
+        rows6.append((area, 'catchment 1600 m', rad['spearman_vs_base'], rad['top25_overlap']))
+    lines = ['\\begin{table}[t]',
+             '\\caption{Sensitivity of the Preliminary H3 Screening Rank. Spearman and top-25 overlap are against each '
+             'county\'s committed rank. The ordering is stable to equal weights and to the catchment radius but responds '
+             'strongly to dropping a component, which is why the weights are labeled proposed and the output reported as '
+             'priority groups.}', '\\label{tab:h3sens}', '\\small', '\\begin{tabular}{@{}llcc@{}}', '\\toprule',
+             'County & Variant & $\\rho$ vs base & Top-25 kept \\\\', '\\midrule']
+    for area, var, rho, ov in rows6:
+        lines.append(f"{area} & {var} & {rho:.2f} & {ov} \\\\")
+    lines += ['\\bottomrule', '\\end{tabular}', '\\end{table}']
+    (T / 'T6_h3sens.tex').write_text('\n'.join(lines) + '\n')
+    # ---- T4: worked priority-areas example ----------------------------------------
+    nr = C('data/processed/need_ranking.csv', dtype={'zcta': str}).sort_values('rank_composite').head(10)
+    lines = ['\\begin{table}[t]',
+             '\\caption{Ten highest-scoring ZCTAs in the demand--access--equity composite (all tier~1), with the three '
+             'percentile components (0--1, higher = more need) from Eq.~\\ref{eq:composite}. Most have zero public ports '
+             '(access~$=0.83$, the shared zero-supply percentile), paired with demonstrated demand and an equity signal; '
+             '80840 is a flagged special-use ZCTA (the U.S. Air Force Academy). Order within tier~1 is not meaningful; the '
+             'table shows the composition of the top set.}',
+             '\\label{tab:priority}', '\\small', '\\begin{tabular}{@{}lrrrrrr@{}}', '\\toprule',
+             'ZCTA & EV/1k & Ports/1k & Income & $D$ & $A$ & $Q$ \\\\', '\\midrule']
+    for _, r in nr.iterrows():
+        flag = '$^{*}$' if bool(r['special_use_flag']) else ''
+        lines.append(f"{r['zcta']}{flag} & {r['ev_per_1000_households']:.0f} & {r['ports_per_1000_households']:.1f} & "
+                     f"\\${r['median_income']/1000:.0f}k & {r['comp_demand']:.2f} & {r['comp_access']:.2f} & "
+                     f"{r['comp_equity']:.2f} \\\\")
+    lines += ['\\bottomrule', '\\end{tabular}', '\\end{table}']
+    (T / 'T4_priority.tex').write_text('\n'.join(lines) + '\n')
     # ---- T1: sources ---------------------------------------------------------------
     stn, prt, veh = MACROS['afdcStations'], MACROS['afdcPorts'], MACROS['evVehicles']
     lines = ['\\begin{table*}[t]', '\\caption{Data sources actually used. Vintages differ, so every comparison is descriptive.}',
@@ -565,7 +684,7 @@ def write_tables():
              'Registrations by ZIP & Observed adoption (EVs per 1,000 households) \\\\',
              f'U.S. DOE AFDC station download & 2026-10-15; {stn} public electric stations, {prt} ports (L1+L2+DC fast) & '
              'Location, ZIP, port counts by level & Public supply; distance to nearest station \\\\',
-             'Census ACS 5-year & 2024 release (2020--2024) & B01003, B19013, B25003 (households, renters), B25070 (rent burden) & '
+             'Census ACS 5-year & 2020--2024 estimates (released Jan.~2026) & B01003, B19013, B25003 (households, renters), B25070 (rent burden) & '
              'Income, renter share, household denominator, cost burden \\\\',
              'Census 2020 DHC (P2) & 2020 decennial & Urban/rural population & ZCTA urban class \\\\',
              'Census 2020 PL 94-171, TIGER/Line & 2020 blocks, counties, ZCTAs & Occupied housing units, boundaries & H3 demand catchment; county and ZCTA geometry \\\\',
